@@ -63,7 +63,7 @@ Each extra hop multiplies the work by roughly the branching factor b (connection
 | 2,000 | 11.0 | 26 | 2,000 | 1.66 | 91.7 | 4.925 | 272 |
 | 4,000 | 12.0 | 27 | 4,000 | 1.91 | 259 | 9.132 | 1,096 |
 
-Names inserted in random order give a height of a small multiple of log2 n, so lookups stay fast. Inserted already in alphabetical order, every new name goes to the right of the last one: the tree becomes a linked list of height n, and lookups degrade from O(log n) to O(n). A self-balancing tree (AVL or red-black) would guarantee O(log n) whatever the order. (The demo's 24-name index has height 12 for the same reason: its names were inserted in id order.)
+Names inserted in random order give a height of a small multiple of log2 n, so lookups stay fast. Inserted already in alphabetical order, every new name goes to the right of the last one: the tree becomes a linked list of height n, and lookups degrade from O(log n) to O(n). A self-balancing tree (AVL or red-black) would guarantee O(log n) whatever the order. (The demo's 500-name index is 23 levels deep, against about 9 for a balanced tree.)
 
 ## 4. Denser networks: the E in O(V + E) (V = 2,000 fixed)
 

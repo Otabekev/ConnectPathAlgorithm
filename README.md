@@ -25,8 +25,8 @@ more than one meaning, so the app answers several questions:
 [Correctness](#correctness)). Libraries are used only for plumbing: FastAPI for
 the web server, SQLite for storage, Cytoscape.js for drawing the graph.
 
-The network is fictional (24 hand-made profiles for the demo, and generated ones
-for the performance experiments). It is not real LinkedIn data, and strengths are
+The network is fictional: 500 profiles for the demo (a hand-made 24-person core
+plus 476 generated people), and larger generated ones for the performance experiments. It is not real LinkedIn data, and strengths are
 illustrative.
 
 ---
@@ -49,14 +49,14 @@ cd ConnectPathAlgorithm; python -m venv .venv
 ```
 
 Open **http://127.0.0.1:8000**. On first start the server builds the database
-(`connectpath.db`) from the seed file by itself. Everything runs offline:
+(`connectpath.db`) by itself. (If you ran an older version, run `load_seed.py` once.) Everything runs offline:
 Cytoscape.js is included in `frontend/vendor/`.
 
 Other entry points:
 
 | Command | What it does |
 |---|---|
-| `.venv\Scripts\python -m unittest discover -s tests -t .` | all tests (about 10 s) |
+| `.venv\Scripts\python -m unittest discover -s tests -t .` | all tests (about 20 s) |
 | `.venv\Scripts\python demo.py` | the three demo cases in the terminal, no browser |
 | `.venv\Scripts\python load_seed.py` | rebuild the database from the seed file |
 | `.venv\Scripts\python -m perf.benchmark` | re-run the performance experiments (about 3 min) |
@@ -130,7 +130,7 @@ its complexity.
 
 ## Correctness
 
-98 tests, about 10 seconds:
+105 tests, about 20 seconds:
 ```powershell
 .venv\Scripts\python -m unittest discover -s tests -t .
 ```
@@ -145,6 +145,7 @@ its complexity.
 | `test_end_to_end.py` | the **real server** on an empty folder over real HTTP; the endpoints cross-checked against each other |
 | `test_perf.py` | the network generator, the benchmark harness, the Performance page |
 | `test_no_libraries.py` | reads `engine/`, `app/` and `perf/` as syntax trees and fails on `heapq`, `deque`, `sorted()`, `.sort()`, `bisect` or `networkx` |
+| `test_network.py` | the 500-person network: reproducible, connected except Leo, and the demo answers identical to the 24-person core's |
 | `test_db_loading.py` | the graph read from SQLite equals the seed file |
 
 [`docs/demo-verification.md`](docs/demo-verification.md) works the three demo
@@ -208,7 +209,7 @@ exponentially with it.
 | `engine/` | the hand-written data structures and algorithms |
 | `app/` | FastAPI: `main.py` (app), `api.py` (endpoints), `network.py` (engine bridge), `schemas.py` (response shapes) |
 | `frontend/` | the web page (`index.html`, `app.js`, `styles.css`), the Performance page, and `vendor/` (Cytoscape.js) |
-| `data/` | `schema.sql` and `seed_network.py`, the hand-made demo network |
+| `data/` | `schema.sql`, `seed_network.py` (hand-made core) and `network.py` (the 500-person demo network) |
 | `perf/` | network generator, benchmark, and the latest results |
 | `tests/` | the test suite |
 | `docs/` | `demo-verification.md` (demo cases by hand) and `demo-script.md` (presentation run-sheet) |

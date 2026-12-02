@@ -1,17 +1,17 @@
 """
-Load the small seeded network into the SQLite database.
+Load the demo network (hand-made core + generated people) into SQLite.
 
 Usage (from the project root):
     .venv/Scripts/python load_seed.py
 
 It rebuilds the database from scratch every run (drops + recreates tables),
-inserts the hand-made network from data/seed_network.py, then prints a summary
+inserts the 500-person network from data/network.py, then prints a summary
 and a few sanity checks so we can confirm the data is correct.
 
 This script is plumbing/data-loading, not an algorithm.
 """
 from engine.db import DB_PATH, get_connection, reset_schema
-from data.seed_network import COMPANIES, CONNECTIONS, PEOPLE
+from data.network import build_network
 
 
 def normalize(a: int, b: int) -> tuple[int, int]:
@@ -29,7 +29,8 @@ def load() -> None:
 
 
 def load_into(conn, verbose: bool = False) -> None:
-    """Load the seed network into an open connection (tests pass ':memory:')."""
+    """Load the demo network into an open connection (tests pass ':memory:')."""
+    COMPANIES, PEOPLE, CONNECTIONS = build_network()
     reset_schema(conn)
     conn.executemany("INSERT INTO companies (id, name) VALUES (?, ?)", COMPANIES)
     conn.executemany(
@@ -65,7 +66,7 @@ def summarize(conn) -> None:
     print(f"  people      : {scalar('SELECT COUNT(*) FROM people')}")
     print(f"  connections : {scalar('SELECT COUNT(*) FROM connections')}")
 
-    print("\nConnections per person:")
+    print("\nMost connected people:")
     rows = conn.execute(
         """
         SELECT p.id, p.name, COUNT(c.id) AS degree
@@ -76,7 +77,7 @@ def summarize(conn) -> None:
         ORDER BY degree DESC, p.id
         """
     ).fetchall()
-    for r in rows:
+    for r in rows[:10]:
         flag = "  <-- isolated (no path)" if r["degree"] == 0 else ""
         print(f"  {r['id']:>2}  {r['name']:<14} {r['degree']}{flag}")
 

@@ -3,8 +3,8 @@ import unittest
 
 from engine.db import get_connection
 from engine.graph import Graph
+from data.network import build_network
 from load_seed import load_into
-from tests.helpers import seed_graph
 
 
 class TestDbLoading(unittest.TestCase):
@@ -15,7 +15,7 @@ class TestDbLoading(unittest.TestCase):
             from_db = Graph.from_db(conn)
         finally:
             conn.close()
-        expected = seed_graph()
+        expected = Graph.from_records(*build_network())
         self.assertEqual(from_db.people, expected.people)
         self.assertEqual(from_db.edge_count, expected.edge_count)
         for pid in expected.people:

@@ -472,7 +472,7 @@ def write_report(results, path):
         "fast. Inserted already in alphabetical order, every new name goes to the right of the last "
         "one: the tree becomes a linked list of height n, and lookups degrade from O(log n) to O(n). "
         "A self-balancing tree (AVL or red-black) would guarantee O(log n) whatever the order. (The "
-        "demo's 24-name index has height 12 for the same reason: its names were inserted in id order.)",
+        "demo's 500-name index is 23 levels deep, against about 9 for a balanced tree.)",
         "",
     ]
 

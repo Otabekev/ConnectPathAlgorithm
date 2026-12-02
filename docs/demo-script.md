@@ -39,11 +39,12 @@ sorted, and a test enforces that."
 
 ### 0:30. The network (1 min)
 **Show:** the graph, without clicking anything.
-**Say:** "24 fictional people and 36 connections. Each connection has a
-strength from 1 to 10. The rings are BFS levels from me: my 4 direct contacts on
-the first ring, their contacts on the second, and so on. Thicker lines are
-stronger relationships. Leo Martin, alone at the top with a dashed outline, has
-no connections at all. Remember him."
+**Say:** "500 fictional people at 18 companies, with 1,506 connections, built the way a
+professional network forms: teams, companies, universities, former colleagues
+and recruiters. Each connection has a strength from 1 to 10. The rings are BFS
+levels from me: my 4 direct contacts first, their contacts next, out to 7 steps
+away. Leo Martin, alone on the outermost ring, has no connections at all.
+Remember him." (Hover over a dot to see a name.)
 
 ### 1:30. Case 1: the shortest route (1 min)
 **Click:** demo button **1**.
@@ -74,13 +75,17 @@ exponential; the performance page will show it."
 
 ### 4:30. Case 3: search and the no-path case (1 min)
 **Click:** demo button **3**.
-**See:** 5 AI engineers; Nina and Tim tied at cost 7; Leo last with
+**See:** 17 AI engineers; Nina and Tim tied at cost 7; Leo last with
 "No available path"; the matches highlighted on the graph.
 **Say:** "Search ranks everyone with the title by route cost, then hops, then
 name. That is one Dijkstra and one BFS for everybody, then a merge sort. Nina and
 Tim tie at 7 and 2 hops, so the name decides. Leo has no path: we list him
 instead of hiding him."
-**Click:** Leo. **See:** the no-path explanation.
+**Scroll** to the bottom of the list. **Click:** Leo. **See:** the no-path explanation.
+
+**Optional (30 s), a long chain:** type **Anika Hayashi** in *Reach* and press
+Enter. **Say:** "Across the whole network: the strongest route takes 9
+introductions, where the shortest takes 6. Same algorithms, much longer chain."
 
 ### 5:30. Performance (2 min)
 **Switch:** to the Performance tab.
@@ -97,8 +102,8 @@ levels deep, a linked list. Lookups get 100 times slower. A balanced tree would
 fix that."
 
 ### 7:30. How we know it's right (1 min)
-**Say:** "Correctness: 98 tests. The main ones compare every algorithm with a
-brute-force search that tries every possible path, on our network and on 300
+**Say:** "Correctness: 105 tests. The main ones compare every algorithm with a
+brute-force search that tries every possible path, on our hand-made core and on 300
 random graphs, including disconnected ones and ones where every connection has
 the same strength. A separate test reads our source code and fails if it finds
 heapq, deque or sorted. And we worked the demo cases by hand, including a
@@ -157,8 +162,8 @@ the cheapest becomes the next route.
 A stack pops the last item pushed. Pushing in reverse means neighbors are explored
 in their natural order, which makes the output deterministic.
 
-**Your BST has height 12 for 24 names. Isn't that bad?**
-Yes, and it shows the worst case: the names went in by id, not randomly. Average
+**Your BST has height 23 for 500 names. Isn't that bad?**
+A balanced tree would need about 9 levels. Names go in by id, in no particular order, and an unbalanced BST gives no guarantee. Average
 O(log n) becomes O(n) when a BST is unbalanced. The Performance page measures it:
 27 vs. 4,000 levels. An AVL or red-black tree would fix it, and that is our first
 planned improvement. All BST operations are iterative, so even a 4,000-deep tree

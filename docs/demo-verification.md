@@ -1,8 +1,10 @@
 # Checking the demo by hand
 
 Every answer the demo shows can be checked with pencil and paper. This sheet
-does that for the three presentation cases, using the seeded network in
-`data/seed_network.py`. Keep it open during the defense in case someone asks
+does that for the three presentation cases. The 500-person demo network
+(`data/network.py`) is a hand-made 24-person core (`data/seed_network.py`) plus
+generated people who reach the core only through weak ties, so every answer
+below is decided inside the core; `tests/test_network.py` checks that. Keep it open during the defense in case someone asks
 "how do you know that's right?"
 
 **Cost rule:** moving along a connection costs `11 − strength`.
@@ -71,8 +73,9 @@ found.
 
 ## Case 3: search "AI Engineer", ranked, with a no-path case
 
-Five people have the title *AI Engineer*. Each is ranked by the cost of their
-strongest route, then by fewest hops, then by name:
+17 people have the title *AI Engineer*. Each is ranked by the cost of their
+strongest route, then by fewest hops, then by name. The top four are from the
+core and can be checked by hand:
 
 | Rank | Person | Strongest route | Cost | Fewest hops |
 |---|---|---|---|---|
@@ -80,7 +83,8 @@ strongest route, then by fewest hops, then by name:
 | 2 | Tim Park (Samsung) | You → Bob → Fred → Tim | 2 + 2 + 3 = **7** | 2 |
 | 3 | Hana Cho (Google) | You → Sara → Hana | 4 + 5 = **9** | 2 |
 | 4 | Ivy Zhang (Samsung) | You → Bob → Fred → Tim → Ivy | 2 + 2 + 3 + 4 = **11** | 3 |
-| 5 | Leo Martin (Apple) | none | — | — |
+| 5–16 | 12 generated people | long routes | 22 to 34 | 4–6 |
+| 17 | Leo Martin (Apple) | none | — | — |
 
 - **Nina before Tim:** same cost (7), same fewest hops (2), so the alphabetical
   tie-break decides. "Nina" comes before "Tim".

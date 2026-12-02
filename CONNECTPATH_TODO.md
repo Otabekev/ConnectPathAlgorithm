@@ -65,6 +65,7 @@
 - [x] Cytoscape.js stored in the project, so the demo needs no internet
 - [x] Fresh-clone check: clean copy builds its database, all tests pass, every page loads
 - [x] Rehearsal in the browser: every step of the run-sheet matches what the app shows
+- [x] Demo network grown to 500 fictional, professionally structured people; demo answers unchanged
 - [ ] **You:** fill in the slide placeholders (team names, course, date)
 - [ ] **You:** rehearse it out loud with the run-sheet, and study the Q&A section
 

@@ -162,7 +162,7 @@ const CY_STYLE = [
   { selector: "node", style: {
       "background-color": "#ffffff",
       "border-width": 2, "border-color": "#64748b",
-      "width": "mapData(degree, 0, 7, 20, 38)", "height": "mapData(degree, 0, 7, 20, 38)",
+      "width": "mapData(degree, 0, 15, 20, 38)", "height": "mapData(degree, 0, 15, 20, 38)",
       "label": "data(name)", "font-size": 12, "color": "#0f172a",
       "text-valign": "bottom", "text-margin-y": 4,
       "text-background-color": "#ffffff", "text-background-opacity": 0.85, "text-background-padding": 2,
@@ -193,7 +193,61 @@ const CY_STYLE = [
   { selector: "node.src", style: { "background-color": "#0f172a", "border-color": "#0f172a", "font-weight": 700 } },
   { selector: "node.dst", style: { "background-color": "#facc15", "border-color": "#0f172a", "border-width": 3, "font-weight": 700 } },
   { selector: "node:selected", style: { "overlay-color": "#1d4ed8", "overlay-opacity": 0.15, "overlay-padding": 6 } },
+  /* Large networks: names would overlap, so only the people that matter get one. */
+  { selector: "node.big", style: { "text-opacity": 0, "text-background-opacity": 0,
+      "width": 34, "height": 34, "border-width": 5, "background-color": "#cbd5e1" } },
+  { selector: "node.big.src", style: { "background-color": "#0f172a", "width": 52, "height": 52 } },
+  { selector: "node.big.dst", style: { "background-color": "#facc15", "width": 52, "height": 52 } },
+  { selector: "node.big.on-route", style: { "background-color": "#ffffff" } },
+  { selector: "node.big.src.on-route", style: { "background-color": "#0f172a" } },
+  { selector: "node.big.dst.on-route", style: { "background-color": "#facc15" } },
+  { selector: "node.big.on-route, node.big.match, node.big.src, node.big.dst, node.big.hover", style: {
+      "text-opacity": 1, "text-background-opacity": 0.9, "font-size": 26, "z-index": 30,
+  } },
+  { selector: "edge.big", style: { "width": 1, "opacity": 0.35 } },
+  { selector: "edge.big.faded", style: { "opacity": 0.06 } },
+  { selector: "edge.big.route", style: { "width": 8, "opacity": 1, "font-size": 22 } },
 ];
+
+const BIG_NETWORK = 60;       // above this, use ring positions and hide most names
+
+/* Positions for a large network: one band of rings per BFS level, so a crowded
+   level wraps onto several concentric circles instead of one enormous one.
+   People are placed company by company (grouped, not sorted). */
+function ringPositions(nodes) {
+  const levels = new Map();
+  let maxHops = 0;
+  for (const n of nodes) if (n.hops !== null && n.hops > maxHops) maxHops = n.hops;
+  for (const n of nodes) {
+    const level = n.hops === null ? maxHops + 1 : n.hops;
+    if (!levels.has(level)) levels.set(level, new Map());
+    const groups = levels.get(level);
+    if (!groups.has(n.company)) groups.set(n.company, []);
+    groups.get(n.company).push(n);
+  }
+  const positions = {};
+  const spacing = 46;
+  let radius = 0;
+  for (let level = 0; level <= maxHops + 1; level++) {
+    if (!levels.has(level)) continue;
+    const members = [];
+    for (const group of levels.get(level).values()) members.push(...group);
+    if (level === 0) { positions[members[0].id] = { x: 0, y: 0 }; continue; }
+    radius += 150;
+    let placed = 0;
+    while (placed < members.length) {
+      const room = Math.max(4, Math.floor((2 * Math.PI * radius) / spacing));
+      const count = Math.min(room, members.length - placed);
+      for (let i = 0; i < count; i++) {
+        const angle = (2 * Math.PI * i) / count - Math.PI / 2;
+        positions[members[placed + i].id] = { x: radius * Math.cos(angle), y: radius * Math.sin(angle) };
+      }
+      placed += count;
+      if (placed < members.length) radius += spacing;
+    }
+  }
+  return positions;
+}
 
 function edgeId(a, b) { return a < b ? `e${a}-${b}` : `e${b}-${a}`; }
 
@@ -213,22 +267,26 @@ async function loadGraph(sourceId) {
   let maxHops = 0;
   for (const n of data.nodes) if (n.hops !== null && n.hops > maxHops) maxHops = n.hops;
 
+  const big = data.nodes.length > BIG_NETWORK;
   const elements = [];
   for (const n of data.nodes) {
     elements.push({ group: "nodes", data: { ...n, id: String(n.id), ring: ringOf(n, maxHops) },
-                    classes: n.hops === null ? "unreachable" : "" });
+                    classes: `${n.hops === null ? "unreachable" : ""} ${big ? "big" : ""}` });
   }
   for (const e of data.edges) {
     elements.push({ group: "edges", data: { id: edgeId(e.source, e.target),
-      source: String(e.source), target: String(e.target), strength: e.strength, cost: e.cost } });
+      source: String(e.source), target: String(e.target), strength: e.strength, cost: e.cost },
+      classes: big ? "big" : "" });
   }
 
   if (!cy) {
     cy = cytoscape({
       container: $("#graph"), elements, style: CY_STYLE,
-      minZoom: 0.3, maxZoom: 2.5,
+      minZoom: 0.05, maxZoom: 2.5,
     });
     cy.on("tap", "node", (evt) => showProfile(Number(evt.target.id())));
+    cy.on("mouseover", "node", (evt) => evt.target.addClass("hover"));
+    cy.on("mouseout", "node", (evt) => evt.target.removeClass("hover"));
     cy.on("tap", (evt) => { if (evt.target === cy) hideProfile(); });
     // When the panel changes size (window resize, layout settling), keep the
     // whole network in view.
@@ -242,7 +300,13 @@ async function loadGraph(sourceId) {
     cy.add(elements);
   }
   cy.resize();                       // measure the container before laying out
-  cy.layout({
+  const positions = big ? ringPositions(data.nodes) : null;
+  cy.layout(big ? {
+    name: "preset",
+    positions: (node) => positions[node.id()],
+    padding: 20,
+    animate: false,
+  } : {
     name: "concentric",
     concentric: (node) => node.data("ring"),
     levelWidth: () => 1,
@@ -268,6 +332,7 @@ function markEndpoints() {
 function highlight(items) {
   if (!cy) return;
   cy.batch(() => {
+    cy.elements().removeStyle();
     cy.elements().removeClass("faded route bfs dij alt on-route match");
     if (!items.length) return;
     cy.elements().addClass("faded");
@@ -280,12 +345,30 @@ function highlight(items) {
     }
     cy.nodes(".src, .dst").removeClass("faded");
   });
+  // In a large network, zoom to the route so its names can be read.
+  if (items.length && cy.nodes(".big").length) {
+    cy.fit(cy.elements(".on-route, .src, .dst"), 50);
+    keepReadable();
+  } else if (cy.nodes(".big").length) {
+    cy.fit(undefined, 20);
+  }
+}
+
+/* A long route zooms far out; enlarge its names, dots and lines to match. */
+function keepReadable() {
+  const k = 1 / cy.zoom();             // model units per screen pixel
+  if (k <= 1) return;
+  cy.nodes(".on-route, .src, .dst").style({
+    "font-size": 12 * k, "width": 16 * k, "height": 16 * k, "border-width": 2 * k, "text-margin-y": 3 * k,
+  });
+  cy.edges(".route").style({ "width": 4 * k, "font-size": 11 * k, "line-dash-pattern": [7 * k, 4 * k] });
 }
 
 /* Search mode: keep the matching people (and the start) bold, fade the rest. */
 function highlightMatches(ids) {
   if (!cy) return;
   cy.batch(() => {
+    cy.elements().removeStyle();
     cy.elements().removeClass("faded route bfs dij alt on-route match");
     if (!ids.length) return;
     cy.elements().addClass("faded");

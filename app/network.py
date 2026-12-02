@@ -36,7 +36,7 @@ def load_network(db_path=DB_PATH):
     build it from the seed file first, so the app always starts."""
     if not Path(db_path).exists():
         from load_seed import load_into
-        log.info("No database at %s; building it from data/seed_network.py", db_path)
+        log.info("No database at %s; building it from data/network.py", db_path)
         conn = get_connection(db_path)
         try:
             load_into(conn)

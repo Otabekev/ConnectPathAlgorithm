@@ -27,6 +27,8 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+from data.network import build_network
+
 ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -108,8 +110,10 @@ class TestEndToEnd(unittest.TestCase):
     def test_fresh_clone_builds_its_database(self):
         self.assertTrue(self.db.exists(), "server should have created the database")
         self.assertGreater(self.db.stat().st_size, 0)
-        self.assertIn("building it from data/seed_network.py", self.server_log())
-        self.assertEqual(self.get_json("/health"), {"status": "ok", "people": 24, "connections": 36})
+        self.assertIn("building it from data/network.py", self.server_log())
+        _, people, connections = build_network()
+        self.assertEqual(self.get_json("/health"),
+                         {"status": "ok", "people": len(people), "connections": len(connections)})
 
     def test_page_and_every_asset_it_references_load(self):
         status, ctype, html = self.get("/")
