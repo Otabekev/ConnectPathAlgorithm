@@ -1,0 +1,6 @@
+# Web plumbing only — NOT used for the algorithm part.
+# All algorithms and data structures (heap, queue, stack, BST, merge sort,
+# BFS, Dijkstra, DFS) are hand-written in engine/ with no library help.
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+jinja2==3.1.4
