@@ -39,6 +39,13 @@ class TestMeta(ApiTestCase):
         self.assertIn('id="graph"', page.text)
         self.assertEqual(self.client.get("/docs").status_code, 200)
 
+    def test_page_is_never_served_stale(self):
+        # A cached page keeps linking old CSS/JS versions (seen in practice).
+        page = self.client.get("/")
+        self.assertEqual(page.headers.get("cache-control"), "no-cache")
+        self.assertRegex(page.text, r'/static/app\.js\?v=[\w.]+')
+        self.assertRegex(page.text, r'/static/styles\.css\?v=[\w.]+')
+
     def test_frontend_assets_are_served(self):
         js = self.client.get("/static/app.js")
         self.assertEqual(js.status_code, 200)

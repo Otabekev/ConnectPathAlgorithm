@@ -41,10 +41,16 @@
 - [x] Highlight & compare routes: BFS blue dashed, Dijkstra orange, selected alternative purple; strength labels — **2 h**
 - [x] *Extra:* 3 one-click demo-case buttons, profile card on node click, timings panel, search matches shown on the graph, phone layout, offline fallback if the CDN is unreachable
 
-## Phase 5 — Integration & correctness testing  ·  ~4 h
-- [ ] Connect frontend ↔ API end to end — **1.5 h**
-- [ ] Run the 3 demo cases, verify each route **by hand** against the seed network — **1.5 h**
-- [ ] Fix bugs found during integration — **1 h**
+## Phase 5 — Integration & correctness testing  ·  ~4 h  ✅
+- [x] Connect frontend ↔ API end to end: real server on a fresh DB over real HTTP; endpoints cross-checked (`tests/test_end_to_end.py`) — **1.5 h**
+- [x] Verify the 3 demo cases **by hand**, incl. a step-by-step Dijkstra trace (`docs/demo-verification.md`) — **1.5 h**
+- [x] Fix bugs found during integration — **1 h**
+  - typing a new name in "Reach" without picking still routed to the old person
+  - browsers cached the page itself, so fixed CSS/JS never loaded (page now sent `no-cache`)
+  - "Start from" could be left blank; it now snaps back to the current person
+  - "1 hops" grammar
+- [x] *Extra:* every algorithm checked against brute force on 300 random graphs (disconnected, dense, all-ties)
+- [x] *Extra:* `CONNECTPATH_DB` setting to point the app at another database (used by the E2E test, needed for Phase 6)
 
 ## Phase 6 — Performance experiments  ·  ~3 h
 - [ ] Script to **generate large random networks** (100s–1000s of nodes) — **1 h**

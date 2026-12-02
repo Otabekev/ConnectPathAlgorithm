@@ -16,31 +16,8 @@ from engine.dijkstra import dijkstra, dijkstra_route
 from engine.graph import Graph, Person
 from engine.paths import path_cost, rank_routes
 from engine.yen import k_shortest_routes
-from tests.helpers import ALI, BOB, FRED, LEO, TIM, YOU, is_valid_simple_route, seed_graph
-
-
-def brute_force(graph, source):
-    """Walk every simple path from source. Returns, per endpoint:
-    best cost, best hops, and the list of (cost, path) for every path."""
-    best_cost, best_hops, all_paths = {}, {}, {}
-
-    def walk(node, path, on_path, cost):
-        hops = len(path) - 1
-        if node not in best_cost or cost < best_cost[node]:
-            best_cost[node] = cost
-        if node not in best_hops or hops < best_hops[node]:
-            best_hops[node] = hops
-        all_paths.setdefault(node, []).append((cost, tuple(path)))
-        for nxt, strength in graph.neighbors(node).items():
-            if nxt not in on_path:
-                path.append(nxt)
-                on_path.add(nxt)
-                walk(nxt, path, on_path, cost + (11 - strength))
-                path.pop()
-                on_path.remove(nxt)
-
-    walk(source, [source], {source}, 0)
-    return best_cost, best_hops, all_paths
+from tests.helpers import (ALI, BOB, FRED, LEO, TIM, YOU, brute_force,
+                           is_valid_simple_route, seed_graph)
 
 
 class TestKnownAnswers(unittest.TestCase):

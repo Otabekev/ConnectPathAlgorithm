@@ -67,7 +67,15 @@ async function findPersonByName(name) {
 }
 
 /* ---------------------------------------------------------- name pickers */
-function createPicker(input, list, onSelect) {
+/*
+ * options:
+ *   onSelect(person)  a suggestion was chosen
+ *   onType()          the text was edited, so any earlier choice no longer applies
+ *   onEnter()         Enter pressed (after choosing the highlighted suggestion, if any)
+ *   restore()         returns the person to show again if the box is left
+ *                     without a choice (for a box that must never be empty)
+ */
+function createPicker(input, list, { onSelect, onType, onEnter, restore }) {
   let items = [];
   let active = -1;
   let timer = null;
@@ -111,16 +119,28 @@ function createPicker(input, list, onSelect) {
 
   input.addEventListener("input", () => {
     selected = null;
+    if (onType) onType();
     clearTimeout(timer);
     timer = setTimeout(load, 120);
   });
   input.addEventListener("focus", () => { input.select(); load(); });
-  input.addEventListener("blur", () => setTimeout(close, 120));
+  input.addEventListener("blur", () => setTimeout(() => {
+    close();
+    if (restore && !selected) {
+      const person = restore();
+      if (person) { selected = person; input.value = person.name; }
+    }
+  }, 120));
   input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (!list.hidden && active >= 0) choose(items[active]);
+      if (onEnter) onEnter();
+      return;
+    }
     if (list.hidden) return;
     if (e.key === "ArrowDown") { active = Math.min(active + 1, items.length - 1); render(); e.preventDefault(); }
     else if (e.key === "ArrowUp") { active = Math.max(active - 1, 0); render(); e.preventDefault(); }
-    else if (e.key === "Enter" && active >= 0) { choose(items[active]); e.preventDefault(); }
     else if (e.key === "Escape") { close(); }
   });
   list.addEventListener("mousedown", (e) => {
@@ -424,7 +444,7 @@ function renderRouteResults(r) {
     </ol>`;
   const dfs = r.dfs;
   html += `<details class="dfs">
-      <summary>DFS: ${dfs.found}${dfs.truncated ? "+" : ""} route${dfs.found === 1 ? "" : "s"} within ${dfs.max_hops} hops</summary>
+      <summary>DFS: ${dfs.found}${dfs.truncated ? "+" : ""} route${dfs.found === 1 ? "" : "s"} within ${dfs.max_hops} hop${dfs.max_hops === 1 ? "" : "s"}</summary>
       <p class="section-note">Every simple route up to the hop limit, found by depth-first search and ranked by merge sort.${dfs.truncated ? ` Stopped at the cap of ${dfs.max_routes}.` : ""}</p>
       <ol class="dfs-list">${dfs.routes.map((d, i) => `<li>${routeCard(d, {
         key: `dfs-${i}`, cls: "alt", title: `<span class="alt-num">${i + 1}.</span>`, subtitle: "" })}</li>`).join("")}
@@ -567,8 +587,17 @@ async function runDemoCase(n) {
 
 /* ------------------------------------------------------------------ init */
 async function init() {
-  sourcePicker = createPicker($("#source-input"), $("#source-list"), (p) => setSource(p));
-  targetPicker = createPicker($("#target-input"), $("#target-list"), (p) => setTarget(p));
+  sourcePicker = createPicker($("#source-input"), $("#source-list"), {
+    onSelect: (p) => setSource(p),
+    restore: () => state.source,          // the start profile can never be blank
+  });
+  targetPicker = createPicker($("#target-input"), $("#target-list"), {
+    onSelect: (p) => setTarget(p),
+    onType: () => {                       // typed over the old choice: forget it
+      if (state.target) { state.target = null; markEndpoints(); }
+    },
+    onEnter: () => runRoutes(),
+  });
 
   $("#find-btn").addEventListener("click", () => runRoutes());
   $("#search-form").addEventListener("submit", (e) => { e.preventDefault(); runSearch(); });

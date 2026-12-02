@@ -42,11 +42,35 @@ python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
 ```
 
-Build the database, run the tests, run the terminal demo:
+Rebuild the database by hand, or run the terminal demo:
 ```powershell
 .venv\Scripts\python load_seed.py
-.venv\Scripts\python -m unittest discover -s tests -t . -v
 .venv\Scripts\python demo.py
+```
+
+## Testing
+83 tests, about 3 seconds:
+```powershell
+.venv\Scripts\python -m unittest discover -s tests -t .
+```
+| File | Checks |
+|---|---|
+| `test_structures.py` | queue, stack, heap, BST, merge sort |
+| `test_pathfinding.py` | BFS, Dijkstra, DFS, Yen vs. a brute-force oracle on the seed network |
+| `test_random_graphs.py` | the same on 300 random graphs (disconnected, dense, full of ties) |
+| `test_search.py` | name search and ranked title/company search |
+| `test_api.py` | every endpoint, including no-path and bad input |
+| `test_end_to_end.py` | the real server on a fresh database over real HTTP; endpoints cross-checked |
+| `test_no_libraries.py` | no `heapq` / `deque` / `sorted()` / `.sort()` / `bisect` / `networkx` in `engine/` or `app/` |
+| `test_db_loading.py` | the graph read from SQLite equals the seed file |
+
+`docs/demo-verification.md` checks the three demo cases by hand, including a
+step-by-step Dijkstra trace, for the presentation.
+
+To run the app on a different database (for example a large generated network),
+set `CONNECTPATH_DB`:
+```powershell
+$env:CONNECTPATH_DB = "C:\path\to\other.db"; .venv\Scripts\python -m uvicorn app.main:app
 ```
 
 ## API
@@ -96,7 +120,8 @@ grows exponentially with it.
 - [x] Phase 1 — schema + small seeded network (24 people, 36 connections)
 - [x] Phase 2 — core algorithms, hand-written
 - [x] Phase 3 — FastAPI endpoints over the engine
-- [x] Phase 4 — web page with the graph, route comparison, ranked search (69 passing tests in total)
-- [ ] Phases 5–7 — integration testing, performance experiments, delivery
+- [x] Phase 4 — web page with the graph, route comparison, ranked search
+- [x] Phase 5 — integration testing: random graphs, real-server end-to-end, UI fixes (83 tests)
+- [ ] Phases 6–7 — performance experiments, delivery
 
 See `CONNECTPATH_TODO.md` for the full task list and time estimates.

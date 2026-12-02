@@ -54,7 +54,10 @@ def create_app(network: NetworkService | None = None) -> FastAPI:
 
     @app.get("/", include_in_schema=False)
     def index():
-        return FileResponse(FRONTEND_DIR / "index.html")
+        # no-cache: the browser must re-check the page on every load. The page
+        # links its CSS/JS with ?v=..., so a fresh page always pulls fresh
+        # assets; a cached page would keep pointing at the old ones.
+        return FileResponse(FRONTEND_DIR / "index.html", headers={"Cache-Control": "no-cache"})
 
     return app
 

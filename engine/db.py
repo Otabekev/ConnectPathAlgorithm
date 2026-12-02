@@ -9,11 +9,14 @@ work with plain rows, so they do not change.
 NOTE: this is plumbing, not an algorithm. The graded data structures and
 algorithms live elsewhere in engine/ and are hand-written.
 """
+import os
 import sqlite3
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-DB_PATH = PROJECT_ROOT / "connectpath.db"
+# Override with the CONNECTPATH_DB environment variable, e.g. to run the app on
+# a large generated network (Phase 6) or on a throwaway database in tests.
+DB_PATH = Path(os.environ.get("CONNECTPATH_DB") or PROJECT_ROOT / "connectpath.db")
 SCHEMA_PATH = PROJECT_ROOT / "data" / "schema.sql"
 
 TABLES_IN_DROP_ORDER = ("connections", "people", "companies")  # children first (FKs)
