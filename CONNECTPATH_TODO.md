@@ -1,0 +1,86 @@
+# ConnectPath — Full Project Todo (you + Claude, working together)
+
+**What this is:** every task to finish ConnectPath end to end, with a time estimate for each.
+**How to read the estimates:** these are *together-hours* — real working time with me helping. I generate and scaffold the code quickly, so the hours below are mostly for **you reviewing/understanding each piece, setting things up, testing, and debugging** (the parts that actually take time). The course requires the algorithms be written manually, so each one includes time for you to read and be able to explain it.
+
+> Reminder: ConnectPath has **no ML model**. "Testing" = checking the algorithms return correct routes (small seeded network) and measuring how fast they run (large generated networks).
+
+**Grand total: ~33 hours** (vs. the PDF's ~70 solo human-hours for two people). Fits the 10-day plan with buffer.
+
+---
+
+## Phase 0 — Setup & foundations  ·  ~3 h
+- [x] Create repo, Python virtual env, install dependencies (FastAPI, uvicorn) — **0.5 h**
+- [x] ~~Install & configure PostgreSQL~~ → **chose SQLite** (zero install, code kept Postgres-ready; confirm DB freedom with TA) — **1.5 h saved**
+- [x] FastAPI "hello world" running locally, confirm it serves a page — **1 h**
+
+## Phase 1 — Data model & seed network  ·  ~3.5 h  ✅
+- [x] Design DB schema: `people`, `companies`, `connections` (with relationship strength 1–10) — **1 h**
+- [x] Build the **small seeded network** by hand (24 people, 9 companies, 36 connections) — **1.5 h**
+- [x] Loader script to insert seed data into SQLite (`load_seed.py`) — **1 h**
+
+## Phase 2 — Core algorithms (the heart, written manually)  ·  ~9 h  ✅
+- [x] Graph data structure (adjacency map) + load from DB — **1 h**
+- [x] **BFS + queue** (hand-written linked-list queue) — shortest route (fewest connections) — **1.5 h**
+- [x] **Dijkstra + min-heap** (hand-written binary heap) — lowest-cost route (cost = 11 − strength) — **2 h**
+- [x] **DFS + stack** — alternative routes within a search limit — **1.5 h**
+- [x] **BST** — find profiles by name (exact + prefix search, iterative) — **1.5 h**
+- [x] **Merge Sort** + ranking score — rank matching professionals — **1.5 h**
+- [x] *Extra depth:* **Yen's K-shortest-paths** — truly cheapest K alternative routes, built on our Dijkstra
+- [x] *Extra:* 43 tests — brute-force oracle for every algorithm + automatic "no libraries" guard
+- [ ] **You:** study each algorithm until you can explain it (budgeted inside the hours above)
+
+## Phase 3 — Backend API (FastAPI)  ·  ~4 h
+- [ ] Endpoints: search person/company/title, select start profile, find routes, rank, return graph JSON — **2.5 h**
+- [ ] Wire algorithms to real DB data, handle "no path exists" case — **1.5 h**
+
+## Phase 4 — Frontend (HTML / CSS / JS + Cytoscape.js)  ·  ~6 h
+- [ ] Page layout: search box, results list, start-profile picker — **2 h**
+- [ ] Cytoscape.js graph rendering of the network — **2 h**
+- [ ] Highlight & compare routes on the graph (shortest vs. stronger vs. alternatives) — **2 h**
+
+## Phase 5 — Integration & correctness testing  ·  ~4 h
+- [ ] Connect frontend ↔ API end to end — **1.5 h**
+- [ ] Run the 3 demo cases, verify each route **by hand** against the seed network — **1.5 h**
+- [ ] Fix bugs found during integration — **1 h**
+
+## Phase 6 — Performance experiments  ·  ~3 h
+- [ ] Script to **generate large random networks** (100s–1000s of nodes) — **1 h**
+- [ ] Timing harness: measure BFS/Dijkstra/DFS as the graph grows — **1 h**
+- [ ] Simple results table / chart of the timings — **1 h**
+
+## Phase 7 — Delivery & demo  ·  ~4 h
+- [ ] Write README (how to run, what each algorithm does) — **1 h**
+- [ ] Prepare slides (3 demo cases + performance results) — **1.5 h**
+- [ ] Rehearse the demo + final bug fixing — **1.5 h**
+
+---
+
+## Totals by phase
+| Phase | Hours |
+|---|---|
+| 0. Setup & foundations | 3.0 |
+| 1. Data model & seed network | 3.5 |
+| 2. Core algorithms | 9.0 |
+| 3. Backend API | 4.0 |
+| 4. Frontend | 6.0 |
+| 5. Integration & testing | 4.0 |
+| 6. Performance experiments | 3.0 |
+| 7. Delivery & demo | 4.0 |
+| **Total** | **~33 h** |
+
+## Map to the PDF's 10-day plan
+| Days | Target | Phases here |
+|---|---|---|
+| 1 | Scope, interfaces, sample data | 0 + 1 |
+| 2–4 | Implement & test core algorithms | 2 |
+| 5–6 | Database, API, simple frontend | 3 + 4 |
+| 7–8 | Connect everything, test workflows | 5 |
+| 9 | Measure performance; slides + README | 6 + 7 (start) |
+| 10 | Fix bugs, rehearse demo | 7 (finish) |
+
+## Notes / risks
+- **PostgreSQL setup** is the most common place to lose time — if it fights us, we can fall back to SQLite with the same schema and lose almost nothing.
+- **Dijkstra + min-heap** is the trickiest algorithm to get right *and* explain — budgeted the most time for it.
+- If the deadline gets tight, the PDF says to protect **core pathfinding first** and simplify ranking/visualization. Phases 2, 3, 5 are the must-haves; parts of 4 and 6 are the first to trim.
+- Finish the **core pathfinding + one clean demo case** early — that alone is a passing project.
