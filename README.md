@@ -15,7 +15,8 @@ stack, BST, and merge sort. Libraries are used **only** for non-algorithm plumbi
 ```powershell
 .venv\Scripts\python -m uvicorn app.main:app --reload
 ```
-Then open http://127.0.0.1:8000  (health check at `/health`).
+Then open http://127.0.0.1:8000. Interactive API docs are at http://127.0.0.1:8000/docs.
+On a fresh clone the server builds `connectpath.db` from the seed file by itself.
 
 First-time setup (already done in Phase 0):
 ```powershell
@@ -30,10 +31,26 @@ Build the database, run the tests, run the terminal demo:
 .venv\Scripts\python demo.py
 ```
 
+## API
+The graph is loaded from the database once at startup and kept in memory; each
+request runs the hand-written algorithms on it. Try everything at `/docs`.
+
+| Endpoint | Returns | Uses |
+|---|---|---|
+| `GET /api/people?q=ti&limit=10` | People whose name starts with `q`, alphabetical | BST |
+| `GET /api/people/{id}` | One profile + connections, strongest first | merge sort |
+| `GET /api/graph` | All nodes and edges (for the graph view) + stats | graph |
+| `GET /api/routes?source=1&target=3&k=5&max_hops=4&max_routes=20` | Shortest, strongest, top-K alternatives, DFS routes, timings | BFS, Dijkstra, Yen, DFS, merge sort |
+| `GET /api/search?source=1&q=AI Engineer` | Title/company matches ranked by cost → hops → name | Dijkstra, BFS, merge sort |
+
+"No path" is a normal answer (`reachable: false` with a message), not an error;
+an unknown person id returns 404. `max_hops` is capped at 6 because DFS work
+grows exponentially with it.
+
 ## Project layout
 | Path | What lives here |
 |---|---|
-| `app/` | FastAPI plumbing (HTTP ↔ engine). No algorithms. |
+| `app/` | FastAPI plumbing: `main.py` (app), `api.py` (endpoints), `network.py` (engine bridge), `schemas.py` (response shapes). No algorithms. |
 | `engine/` | Hand-written data structures + algorithms. The graded core. |
 | `data/` | Schema, the small seeded network, (Phase 6) generated networks. |
 | `frontend/` | HTML/CSS/JS + Cytoscape.js graph (Phase 4). |
@@ -59,7 +76,8 @@ Build the database, run the tests, run the terminal demo:
 ## Status
 - [x] Phase 0 — setup, venv, FastAPI skeleton running (SQLite chosen over PostgreSQL)
 - [x] Phase 1 — schema + small seeded network (24 people, 36 connections)
-- [x] Phase 2 — core algorithms, hand-written, 43 passing tests
-- [ ] Phases 3–7 — API, frontend, integration, performance, delivery
+- [x] Phase 2 — core algorithms, hand-written
+- [x] Phase 3 — FastAPI endpoints over the engine (65 passing tests in total)
+- [ ] Phases 4–7 — frontend, integration, performance, delivery
 
 See `CONNECTPATH_TODO.md` for the full task list and time estimates.

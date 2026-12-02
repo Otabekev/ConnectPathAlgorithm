@@ -30,9 +30,10 @@
 - [x] *Extra:* 43 tests — brute-force oracle for every algorithm + automatic "no libraries" guard
 - [ ] **You:** study each algorithm until you can explain it (budgeted inside the hours above)
 
-## Phase 3 — Backend API (FastAPI)  ·  ~4 h
-- [ ] Endpoints: search person/company/title, select start profile, find routes, rank, return graph JSON — **2.5 h**
-- [ ] Wire algorithms to real DB data, handle "no path exists" case — **1.5 h**
+## Phase 3 — Backend API (FastAPI)  ·  ~4 h  ✅
+- [x] Endpoints: name search, profile detail, graph JSON, routes (BFS + Dijkstra + Yen + DFS), ranked title/company search — **2.5 h**
+- [x] Wire algorithms to real DB data (loaded once at startup), "no path" = `reachable: false`, unknown person = 404 — **1.5 h**
+- [x] *Extra:* per-algorithm timings in every response, auto-build DB on a fresh clone, 21 API tests + no-libraries guard over `app/` (65 total)
 
 ## Phase 4 — Frontend (HTML / CSS / JS + Cytoscape.js)  ·  ~6 h
 - [ ] Page layout: search box, results list, start-profile picker — **2 h**

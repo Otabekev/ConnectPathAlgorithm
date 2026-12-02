@@ -1,8 +1,9 @@
 """
-Proof for the professor: engine/ uses NO ready-made algorithm libraries.
+Proof for the professor: our code uses NO ready-made algorithm libraries.
 
-Reads the source code of every engine/*.py file as a syntax tree (so words in
-comments and docstrings don't count) and fails if it finds:
+Reads the source of every engine/*.py file (the algorithms) and app/*.py file
+(the web layer, so no sorting sneaks in there either) as a syntax tree, so
+words in comments and docstrings don't count, and fails if it finds:
   * imports of heapq, bisect, queue, networkx, sortedcontainers
   * collections.deque
   * calls to sorted(...) or any .sort(...)
@@ -11,7 +12,9 @@ import ast
 import pathlib
 import unittest
 
-ENGINE_DIR = pathlib.Path(__file__).resolve().parent.parent / "engine"
+PROJECT_ROOT = pathlib.Path(__file__).resolve().parent.parent
+ENGINE_DIR = PROJECT_ROOT / "engine"
+APP_DIR = PROJECT_ROOT / "app"
 
 FORBIDDEN_MODULES = {"heapq", "bisect", "queue", "networkx", "sortedcontainers"}
 FORBIDDEN_FROM_IMPORTS = {("collections", "deque")}
@@ -45,11 +48,18 @@ def find_violations(source, filename="<string>"):
 
 class TestNoLibraryShortcuts(unittest.TestCase):
     def test_engine_is_hand_written(self):
-        files = [p for p in ENGINE_DIR.glob("*.py")]
-        self.assertGreater(len(files), 5)
+        self.assert_clean(ENGINE_DIR, at_least=10)
+
+    def test_app_layer_is_clean_too(self):
+        self.assert_clean(APP_DIR, at_least=4)
+
+    def assert_clean(self, directory, at_least):
+        files = [p for p in directory.glob("*.py")]
+        self.assertGreaterEqual(len(files), at_least, f"too few files in {directory}")
         problems = []
         for path in files:
-            problems += find_violations(path.read_text(encoding="utf-8"), path.name)
+            problems += find_violations(path.read_text(encoding="utf-8"),
+                                        f"{directory.name}/{path.name}")
         self.assertEqual(problems, [], "\n" + "\n".join(problems))
 
     def test_checker_catches_violations(self):
