@@ -49,7 +49,7 @@ Rebuild the database by hand, or run the terminal demo:
 ```
 
 ## Testing
-83 tests, about 3 seconds:
+97 tests, about 10 seconds:
 ```powershell
 .venv\Scripts\python -m unittest discover -s tests -t .
 ```
@@ -61,7 +61,8 @@ Rebuild the database by hand, or run the terminal demo:
 | `test_search.py` | name search and ranked title/company search |
 | `test_api.py` | every endpoint, including no-path and bad input |
 | `test_end_to_end.py` | the real server on a fresh database over real HTTP; endpoints cross-checked |
-| `test_no_libraries.py` | no `heapq` / `deque` / `sorted()` / `.sort()` / `bisect` / `networkx` in `engine/` or `app/` |
+| `test_perf.py` | network generator (connected, reproducible), benchmark harness and report, Performance page |
+| `test_no_libraries.py` | no `heapq` / `deque` / `sorted()` / `.sort()` / `bisect` / `networkx` in `engine/`, `app/` or `perf/` |
 | `test_db_loading.py` | the graph read from SQLite equals the seed file |
 
 `docs/demo-verification.md` checks the three demo cases by hand, including a
@@ -71,6 +72,31 @@ To run the app on a different database (for example a large generated network),
 set `CONNECTPATH_DB`:
 ```powershell
 $env:CONNECTPATH_DB = "C:\path\to\other.db"; .venv\Scripts\python -m uvicorn app.main:app
+```
+
+## Performance experiments
+```powershell
+.venv\Scripts\python -m perf.benchmark
+```
+Takes a couple of minutes. It generates networks from 250 to 16,000 people
+(`perf/generate.py`, fixed seeds, always connected), times the hand-written
+algorithms on them, and writes:
+- `perf/results.json`, shown with charts on the app's **Performance** page (`/performance`);
+- `perf/RESULTS.md`, with tables and conclusions computed from the measurements.
+
+Five experiments, each testing a claim from the complexity analysis: doubling the
+network size (BFS O(V+E) vs. Dijkstra O((V+E) log V) vs. merge sort O(n log n)),
+DFS against its hop limit (exponential), the BST with random vs. alphabetical
+insertion order (height log n vs. n), denser networks (the E in O(V+E)), and
+Yen's K. Timing is done like `timeit`: garbage collection paused, best of 3,
+median over random start/target pairs. `--quick` runs tiny sizes in seconds.
+
+To run the app itself on a large generated network:
+```powershell
+.venv\Scripts\python -m perf.generate --people 5000
+```
+```powershell
+$env:CONNECTPATH_DB = "data\generated_5000.db"; .venv\Scripts\python -m uvicorn app.main:app
 ```
 
 ## API
@@ -97,6 +123,8 @@ grows exponentially with it.
 | `data/` | Schema, the small seeded network, (Phase 6) generated networks. |
 | `frontend/` | The web page: `index.html`, `styles.css`, `app.js` (display only) + Cytoscape.js graph. |
 | `tests/` | Correctness tests, brute-force oracle, "no libraries" guard. |
+| `perf/` | Large-network generator and the timing experiments; `RESULTS.md` holds the latest results. |
+| `docs/` | `demo-verification.md`: the three demo cases worked by hand. |
 
 ### The engine, file by file
 | File | What it is | Complexity |
@@ -121,7 +149,8 @@ grows exponentially with it.
 - [x] Phase 2 — core algorithms, hand-written
 - [x] Phase 3 — FastAPI endpoints over the engine
 - [x] Phase 4 — web page with the graph, route comparison, ranked search
-- [x] Phase 5 — integration testing: random graphs, real-server end-to-end, UI fixes (83 tests)
-- [ ] Phases 6–7 — performance experiments, delivery
+- [x] Phase 5 — integration testing: random graphs, real-server end-to-end, UI fixes
+- [x] Phase 6 — performance experiments on networks up to 16,000 people, Performance page
+- [ ] Phase 7 — delivery: slides, rehearsal, final fixes
 
 See `CONNECTPATH_TODO.md` for the full task list and time estimates.

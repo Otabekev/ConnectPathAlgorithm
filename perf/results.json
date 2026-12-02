@@ -1,0 +1,701 @@
+{
+  "generated_at": "2026-12-02T03:14:06.226050+00:00",
+  "machine": "Windows 11, AMD64",
+  "python": "3.12.0",
+  "quick": false,
+  "settings": {
+    "sizes": [
+      250,
+      500,
+      1000,
+      2000,
+      4000,
+      8000,
+      16000
+    ],
+    "degree": 3,
+    "pairs": 5,
+    "fixed_n": 2000,
+    "dfs_hops": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "bst_sizes": [
+      500,
+      1000,
+      2000,
+      4000
+    ],
+    "density_degrees": [
+      1,
+      2,
+      4,
+      8,
+      16
+    ],
+    "yen_k": [
+      1,
+      2,
+      4,
+      8,
+      16
+    ],
+    "min_time": 0.05
+  },
+  "duration_s": 166.1,
+  "algorithms": {
+    "bfs_all": {
+      "label": "BFS, whole network",
+      "complexity": "O(V + E)",
+      "model": "V+E"
+    },
+    "bfs_route": {
+      "label": "BFS, one route",
+      "complexity": "O(V + E) worst case; stops at the target",
+      "model": null
+    },
+    "dijkstra_all": {
+      "label": "Dijkstra, whole network",
+      "complexity": "O((V + E) log V)",
+      "model": "(V+E)logV"
+    },
+    "dijkstra_route": {
+      "label": "Dijkstra, one route",
+      "complexity": "O((V + E) log V) worst case; stops at the target",
+      "model": null
+    },
+    "yen_k5": {
+      "label": "Yen's K-shortest, K = 5",
+      "complexity": "O(K * L * (V + E) log V)",
+      "model": null
+    },
+    "dfs_3hops": {
+      "label": "DFS, all routes \u2264 3 hops",
+      "complexity": "O(b^d): degree and depth, not V",
+      "model": null
+    },
+    "search_rank": {
+      "label": "Search + rank by title",
+      "complexity": "O((V + E) log V + m log m)",
+      "model": "(V+E)logV"
+    },
+    "bst_build": {
+      "label": "BST, insert every name",
+      "complexity": "O(n log n) average",
+      "model": "nlogn"
+    },
+    "bst_search": {
+      "label": "BST, one name lookup",
+      "complexity": "O(log n) average",
+      "model": "logn"
+    },
+    "merge_sort": {
+      "label": "Merge sort, n numbers",
+      "complexity": "O(n log n)",
+      "model": "nlogn"
+    }
+  },
+  "scaling": {
+    "degree": 3,
+    "pairs": 5,
+    "rows": [
+      {
+        "n": 250,
+        "edges": 744,
+        "avg_degree": 5.95,
+        "ms": {
+          "bfs_all": 0.117658,
+          "bfs_route": 0.056148,
+          "dijkstra_all": 0.861525,
+          "dijkstra_route": 0.394187,
+          "yen_k5": 33.15255,
+          "dfs_3hops": 0.103977,
+          "search_rank": 3.088276,
+          "bst_build": 0.398689,
+          "bst_search": 0.001331,
+          "merge_sort": 0.932693
+        }
+      },
+      {
+        "n": 500,
+        "edges": 1494,
+        "avg_degree": 5.98,
+        "ms": {
+          "bfs_all": 0.702568,
+          "bfs_route": 0.183678,
+          "dijkstra_all": 5.939222,
+          "dijkstra_route": 4.170842,
+          "yen_k5": 81.2852,
+          "dfs_3hops": 0.207676,
+          "search_rank": 6.859512,
+          "bst_build": 0.916222,
+          "bst_search": 0.001526,
+          "merge_sort": 1.846871
+        }
+      },
+      {
+        "n": 1000,
+        "edges": 2994,
+        "avg_degree": 5.99,
+        "ms": {
+          "bfs_all": 1.505585,
+          "bfs_route": 0.090413,
+          "dijkstra_all": 12.6052,
+          "dijkstra_route": 3.013535,
+          "yen_k5": 130.631,
+          "dfs_3hops": 0.265504,
+          "search_rank": 15.61365,
+          "bst_build": 1.756041,
+          "bst_search": 0.001684,
+          "merge_sort": 4.124285
+        }
+      },
+      {
+        "n": 2000,
+        "edges": 5994,
+        "avg_degree": 5.99,
+        "ms": {
+          "bfs_all": 3.13815,
+          "bfs_route": 0.305249,
+          "dijkstra_all": 30.53105,
+          "dijkstra_route": 14.541475,
+          "yen_k5": 625.0378,
+          "dfs_3hops": 0.134807,
+          "search_rank": 35.8917,
+          "bst_build": 3.731529,
+          "bst_search": 0.00169,
+          "merge_sort": 9.050533
+        }
+      },
+      {
+        "n": 4000,
+        "edges": 11994,
+        "avg_degree": 6.0,
+        "ms": {
+          "bfs_all": 6.879488,
+          "bfs_route": 1.229439,
+          "dijkstra_all": 65.2719,
+          "dijkstra_route": 19.1829,
+          "yen_k5": 1287.8001,
+          "dfs_3hops": 0.199207,
+          "search_rank": 77.4547,
+          "bst_build": 7.8349,
+          "bst_search": 0.001841,
+          "merge_sort": 20.092033
+        }
+      },
+      {
+        "n": 8000,
+        "edges": 23994,
+        "avg_degree": 6.0,
+        "ms": {
+          "bfs_all": 14.729625,
+          "bfs_route": 3.959392,
+          "dijkstra_all": 147.1556,
+          "dijkstra_route": 78.6262,
+          "yen_k5": 3612.2007,
+          "dfs_3hops": 0.310693,
+          "search_rank": 179.5198,
+          "bst_build": 17.759067,
+          "bst_search": 0.002097,
+          "merge_sort": 44.78605
+        }
+      },
+      {
+        "n": 16000,
+        "edges": 47994,
+        "avg_degree": 6.0,
+        "ms": {
+          "bfs_all": 32.02395,
+          "bfs_route": 4.651655,
+          "dijkstra_all": 316.6712,
+          "dijkstra_route": 112.6611,
+          "yen_k5": 5298.8689,
+          "dfs_3hops": 0.238466,
+          "search_rank": 372.5854,
+          "bst_build": 32.39265,
+          "bst_search": 0.00234,
+          "merge_sort": 98.4248
+        }
+      }
+    ],
+    "analysis": {
+      "bfs_all": {
+        "measured_ratios": [
+          5.971,
+          2.143,
+          2.084,
+          2.192,
+          2.141,
+          2.174
+        ],
+        "expected_ratios": [
+          2.006,
+          2.003,
+          2.002,
+          2.001,
+          2.0,
+          2.0
+        ],
+        "median_measured_ratio": 2.143,
+        "median_expected_ratio": 2.001,
+        "normalized": [
+          0.302,
+          0.898,
+          0.96,
+          1.0,
+          1.096,
+          1.173,
+          1.275
+        ],
+        "normalized_range": [
+          0.302,
+          1.275
+        ],
+        "fit_ratio": 1.071,
+        "fit": "close"
+      },
+      "bfs_route": {
+        "measured_ratios": [
+          3.271,
+          0.492,
+          3.376,
+          4.028,
+          3.22,
+          1.175
+        ],
+        "expected_ratios": [],
+        "median_measured_ratio": 3.22,
+        "median_expected_ratio": null,
+        "normalized": [],
+        "normalized_range": null,
+        "fit_ratio": null,
+        "fit": null
+      },
+      "dijkstra_all": {
+        "measured_ratios": [
+          6.894,
+          2.122,
+          2.422,
+          2.138,
+          2.255,
+          2.152
+        ],
+        "expected_ratios": [
+          2.258,
+          2.226,
+          2.202,
+          2.183,
+          2.168,
+          2.154
+        ],
+        "median_measured_ratio": 2.152,
+        "median_expected_ratio": 2.183,
+        "normalized": [
+          0.319,
+          0.974,
+          0.929,
+          1.021,
+          1.0,
+          1.04,
+          1.039
+        ],
+        "normalized_range": [
+          0.319,
+          1.04
+        ],
+        "fit_ratio": 0.986,
+        "fit": "close"
+      },
+      "dijkstra_route": {
+        "measured_ratios": [
+          10.581,
+          0.723,
+          4.825,
+          1.319,
+          4.099,
+          1.433
+        ],
+        "expected_ratios": [],
+        "median_measured_ratio": 1.433,
+        "median_expected_ratio": null,
+        "normalized": [],
+        "normalized_range": null,
+        "fit_ratio": null,
+        "fit": null
+      },
+      "yen_k5": {
+        "measured_ratios": [
+          2.452,
+          1.607,
+          4.785,
+          2.06,
+          2.805,
+          1.467
+        ],
+        "expected_ratios": [],
+        "median_measured_ratio": 2.06,
+        "median_expected_ratio": null,
+        "normalized": [],
+        "normalized_range": null,
+        "fit_ratio": null,
+        "fit": null
+      },
+      "dfs_3hops": {
+        "measured_ratios": [
+          1.997,
+          1.278,
+          0.508,
+          1.478,
+          1.56,
+          0.768
+        ],
+        "expected_ratios": [],
+        "median_measured_ratio": 1.278,
+        "median_expected_ratio": null,
+        "normalized": [],
+        "normalized_range": null,
+        "fit_ratio": null,
+        "fit": null
+      },
+      "search_rank": {
+        "measured_ratios": [
+          2.221,
+          2.276,
+          2.299,
+          2.158,
+          2.318,
+          2.075
+        ],
+        "expected_ratios": [
+          2.258,
+          2.226,
+          2.202,
+          2.183,
+          2.168,
+          2.154
+        ],
+        "median_measured_ratio": 2.221,
+        "median_expected_ratio": 2.183,
+        "normalized": [
+          0.964,
+          0.948,
+          0.969,
+          1.012,
+          1.0,
+          1.069,
+          1.03
+        ],
+        "normalized_range": [
+          0.948,
+          1.069
+        ],
+        "fit_ratio": 1.017,
+        "fit": "close"
+      },
+      "bst_build": {
+        "measured_ratios": [
+          2.298,
+          1.917,
+          2.125,
+          2.1,
+          2.267,
+          1.824
+        ],
+        "expected_ratios": [
+          2.251,
+          2.223,
+          2.201,
+          2.182,
+          2.167,
+          2.154
+        ],
+        "median_measured_ratio": 2.1,
+        "median_expected_ratio": 2.182,
+        "normalized": [
+          1.169,
+          1.194,
+          1.029,
+          0.994,
+          0.956,
+          1.0,
+          0.847
+        ],
+        "normalized_range": [
+          0.847,
+          1.194
+        ],
+        "fit_ratio": 0.962,
+        "fit": "close"
+      },
+      "bst_search": {
+        "measured_ratios": [
+          1.147,
+          1.104,
+          1.004,
+          1.089,
+          1.139,
+          1.116
+        ],
+        "expected_ratios": [
+          1.126,
+          1.112,
+          1.1,
+          1.091,
+          1.084,
+          1.077
+        ],
+        "median_measured_ratio": 1.104,
+        "median_expected_ratio": 1.091,
+        "normalized": [
+          1.0,
+          1.019,
+          1.011,
+          0.922,
+          0.921,
+          0.968,
+          1.003
+        ],
+        "normalized_range": [
+          0.921,
+          1.019
+        ],
+        "fit_ratio": 1.012,
+        "fit": "close"
+      },
+      "merge_sort": {
+        "measured_ratios": [
+          1.98,
+          2.233,
+          2.194,
+          2.22,
+          2.229,
+          2.198
+        ],
+        "expected_ratios": [
+          2.251,
+          2.223,
+          2.201,
+          2.182,
+          2.167,
+          2.154
+        ],
+        "median_measured_ratio": 2.198,
+        "median_expected_ratio": 2.182,
+        "normalized": [
+          1.116,
+          0.981,
+          0.986,
+          0.983,
+          1.0,
+          1.029,
+          1.049
+        ],
+        "normalized_range": [
+          0.981,
+          1.116
+        ],
+        "fit_ratio": 1.007,
+        "fit": "close"
+      }
+    }
+  },
+  "dfs_hops": {
+    "n": 2000,
+    "edges": 5994,
+    "avg_degree": 5.99,
+    "rows": [
+      {
+        "max_hops": 1,
+        "ms": 0.006652,
+        "routes": 0
+      },
+      {
+        "max_hops": 2,
+        "ms": 0.036807,
+        "routes": 0,
+        "ratio": 5.53
+      },
+      {
+        "max_hops": 3,
+        "ms": 0.235416,
+        "routes": 0,
+        "ratio": 6.4
+      },
+      {
+        "max_hops": 4,
+        "ms": 1.774738,
+        "routes": 1,
+        "ratio": 7.54
+      },
+      {
+        "max_hops": 5,
+        "ms": 14.01945,
+        "routes": 4,
+        "ratio": 7.9
+      },
+      {
+        "max_hops": 6,
+        "ms": 98.994,
+        "routes": 69,
+        "ratio": 7.06
+      }
+    ]
+  },
+  "bst_order": {
+    "rows": [
+      {
+        "n": 500,
+        "log2_n": 9.0,
+        "random": {
+          "height": 17,
+          "build_ms": 0.829182,
+          "search_ms": 0.001574
+        },
+        "sorted": {
+          "height": 500,
+          "build_ms": 16.7221,
+          "search_ms": 0.032255
+        }
+      },
+      {
+        "n": 1000,
+        "log2_n": 10.0,
+        "random": {
+          "height": 25,
+          "build_ms": 1.872833,
+          "search_ms": 0.001519
+        },
+        "sorted": {
+          "height": 1000,
+          "build_ms": 58.2844,
+          "search_ms": 0.064123
+        }
+      },
+      {
+        "n": 2000,
+        "log2_n": 11.0,
+        "random": {
+          "height": 26,
+          "build_ms": 4.924855,
+          "search_ms": 0.001657
+        },
+        "sorted": {
+          "height": 2000,
+          "build_ms": 271.7313,
+          "search_ms": 0.091711
+        }
+      },
+      {
+        "n": 4000,
+        "log2_n": 12.0,
+        "random": {
+          "height": 27,
+          "build_ms": 9.131967,
+          "search_ms": 0.001906
+        },
+        "sorted": {
+          "height": 4000,
+          "build_ms": 1096.4206,
+          "search_ms": 0.25895
+        }
+      }
+    ]
+  },
+  "density": {
+    "n": 2000,
+    "rows": [
+      {
+        "degree": 1,
+        "edges": 1999,
+        "avg_degree": 2.0,
+        "ms": {
+          "bfs_all": 2.337464,
+          "dijkstra_all": 13.741575
+        }
+      },
+      {
+        "degree": 2,
+        "edges": 3997,
+        "avg_degree": 4.0,
+        "ms": {
+          "bfs_all": 2.659442,
+          "dijkstra_all": 22.580933
+        }
+      },
+      {
+        "degree": 4,
+        "edges": 7990,
+        "avg_degree": 7.99,
+        "ms": {
+          "bfs_all": 3.291575,
+          "dijkstra_all": 30.34915
+        }
+      },
+      {
+        "degree": 8,
+        "edges": 15964,
+        "avg_degree": 15.96,
+        "ms": {
+          "bfs_all": 4.503433,
+          "dijkstra_all": 44.05805
+        }
+      },
+      {
+        "degree": 16,
+        "edges": 31864,
+        "avg_degree": 31.86,
+        "ms": {
+          "bfs_all": 6.539975,
+          "dijkstra_all": 56.1017
+        }
+      }
+    ]
+  },
+  "yen_k": {
+    "n": 2000,
+    "edges": 5994,
+    "rows": [
+      {
+        "k": 1,
+        "ms": 22.221,
+        "routes": 1,
+        "last_route_hops": 7,
+        "ms_per_route": 22.221
+      },
+      {
+        "k": 2,
+        "ms": 165.9747,
+        "routes": 2,
+        "last_route_hops": 8,
+        "ms_per_route": 82.9874
+      },
+      {
+        "k": 4,
+        "ms": 179.5058,
+        "routes": 4,
+        "last_route_hops": 7,
+        "ms_per_route": 44.8764
+      },
+      {
+        "k": 8,
+        "ms": 426.1719,
+        "routes": 8,
+        "last_route_hops": 9,
+        "ms_per_route": 53.2715
+      },
+      {
+        "k": 16,
+        "ms": 1046.0622,
+        "routes": 16,
+        "last_route_hops": 9,
+        "ms_per_route": 65.3789
+      }
+    ],
+    "trend": "falling"
+  }
+}

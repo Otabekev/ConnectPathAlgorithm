@@ -7,9 +7,11 @@ Input limits are deliberate:
   * max_hops <= 6 matters more: DFS work grows EXPONENTIALLY with the hop
     limit (O(b^d)), so an unbounded value could stall the server.
 """
+import json
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.responses import JSONResponse
 
 from app.network import NetworkService
 from app.schemas import GraphOut, PersonDetailOut, PersonOut, RoutesOut, SearchOut
@@ -60,6 +62,17 @@ def routes(
     max_routes: Annotated[int, Query(ge=1, le=100, description="DFS route cap")] = 20,
 ):
     return net.routes(source, target, k, max_hops, max_routes)
+
+
+@router.get("/performance", summary="Timing results written by perf/benchmark.py")
+def performance(request: Request):
+    """The benchmark's JSON as-is. Measured offline by `python -m perf.benchmark`;
+    the app only serves the file, it never runs the benchmark on a request."""
+    path = request.app.state.results_path
+    if not path.exists():
+        raise HTTPException(status_code=404,
+                            detail="No benchmark results yet. Run: python -m perf.benchmark")
+    return JSONResponse(json.loads(path.read_text(encoding="utf-8")))
 
 
 @router.get("/search", response_model=SearchOut,

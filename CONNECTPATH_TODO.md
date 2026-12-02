@@ -52,10 +52,11 @@
 - [x] *Extra:* every algorithm checked against brute force on 300 random graphs (disconnected, dense, all-ties)
 - [x] *Extra:* `CONNECTPATH_DB` setting to point the app at another database (used by the E2E test, needed for Phase 6)
 
-## Phase 6 — Performance experiments  ·  ~3 h
-- [ ] Script to **generate large random networks** (100s–1000s of nodes) — **1 h**
-- [ ] Timing harness: measure BFS/Dijkstra/DFS as the graph grows — **1 h**
-- [ ] Simple results table / chart of the timings — **1 h**
+## Phase 6 — Performance experiments  ·  ~3 h  ✅
+- [x] Generate large random networks, 250 → 16,000 people, always connected (`perf/generate.py`; can also write a DB the app runs on) — **1 h**
+- [x] Timing harness, timeit-style (GC paused, best of 3, median over pairs), 5 experiments (`perf/benchmark.py`) — **1 h**
+  - network size doubling · DFS hop limit · BST insertion order · density · Yen's K
+- [x] Results: `perf/RESULTS.md` (tables + conclusions computed from the data) and a **Performance page** in the app with charts — **1 h**
 
 ## Phase 7 — Delivery & demo  ·  ~4 h
 - [ ] Write README (how to run, what each algorithm does) — **1 h**

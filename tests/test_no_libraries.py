@@ -1,8 +1,9 @@
 """
 Proof for the professor: our code uses NO ready-made algorithm libraries.
 
-Reads the source of every engine/*.py file (the algorithms) and app/*.py file
-(the web layer, so no sorting sneaks in there either) as a syntax tree, so
+Checks every engine/*.py file (the algorithms), app/*.py file (the web layer)
+and perf/*.py file (the benchmark), so no sorting sneaks in anywhere. Each file
+is read as a syntax tree, so
 words in comments and docstrings don't count, and fails if it finds:
   * imports of heapq, bisect, queue, networkx, sortedcontainers
   * collections.deque
@@ -15,6 +16,7 @@ import unittest
 PROJECT_ROOT = pathlib.Path(__file__).resolve().parent.parent
 ENGINE_DIR = PROJECT_ROOT / "engine"
 APP_DIR = PROJECT_ROOT / "app"
+PERF_DIR = PROJECT_ROOT / "perf"
 
 FORBIDDEN_MODULES = {"heapq", "bisect", "queue", "networkx", "sortedcontainers"}
 FORBIDDEN_FROM_IMPORTS = {("collections", "deque")}
@@ -52,6 +54,10 @@ class TestNoLibraryShortcuts(unittest.TestCase):
 
     def test_app_layer_is_clean_too(self):
         self.assert_clean(APP_DIR, at_least=4)
+
+    def test_benchmark_tools_are_clean_too(self):
+        # Even the medians in the benchmark use our merge sort.
+        self.assert_clean(PERF_DIR, at_least=3)
 
     def assert_clean(self, directory, at_least):
         files = [p for p in directory.glob("*.py")]

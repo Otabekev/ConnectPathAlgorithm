@@ -18,12 +18,16 @@ from fastapi.staticfiles import StaticFiles
 from app.api import router
 from app.network import NetworkService, PersonNotFound, load_network
 
-FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+FRONTEND_DIR = PROJECT_ROOT / "frontend"
+RESULTS_PATH = PROJECT_ROOT / "perf" / "results.json"
+NO_CACHE = {"Cache-Control": "no-cache"}
 
 
-def create_app(network: NetworkService | None = None) -> FastAPI:
-    """Build the app. Tests pass a ready NetworkService; the real server
-    leaves it out and the graph is loaded from the database at startup."""
+def create_app(network: NetworkService | None = None, results_path: Path | None = None) -> FastAPI:
+    """Build the app. Tests pass a ready NetworkService (and may point at
+    their own benchmark results); the real server leaves both out, and the
+    graph is loaded from the database at startup."""
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -40,6 +44,7 @@ def create_app(network: NetworkService | None = None) -> FastAPI:
     )
     if network is not None:
         app.state.network = network
+    app.state.results_path = Path(results_path) if results_path else RESULTS_PATH
     app.include_router(router)
     app.mount("/static", StaticFiles(directory=FRONTEND_DIR), name="static")
 
@@ -57,7 +62,11 @@ def create_app(network: NetworkService | None = None) -> FastAPI:
         # no-cache: the browser must re-check the page on every load. The page
         # links its CSS/JS with ?v=..., so a fresh page always pulls fresh
         # assets; a cached page would keep pointing at the old ones.
-        return FileResponse(FRONTEND_DIR / "index.html", headers={"Cache-Control": "no-cache"})
+        return FileResponse(FRONTEND_DIR / "index.html", headers=NO_CACHE)
+
+    @app.get("/performance", include_in_schema=False)
+    def performance_page():
+        return FileResponse(FRONTEND_DIR / "performance.html", headers=NO_CACHE)
 
     return app
 

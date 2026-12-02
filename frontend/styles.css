@@ -279,6 +279,70 @@ details.dfs[open] summary { margin-bottom: 8px; }
   font-size: .92rem; max-width: calc(100% - 32px);
 }
 
+/* ---- header links ----------------------------------------------------- */
+.top-nav a, .top-link {
+  font-weight: 600; font-size: .92rem; color: var(--text); text-decoration: none;
+  border: 1px solid var(--border-strong); border-radius: 8px; padding: 6px 12px; background: var(--surface);
+}
+.top-nav a:hover, .top-link:hover { border-color: var(--text); }
+.topbar-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.h1-sub { font-weight: 500; color: var(--muted); }
+code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: .86em;
+       background: #f1f5f9; padding: 1px 5px; border-radius: 4px; }
+
+/* ---- performance page ------------------------------------------------- */
+body.perf-page { height: auto; overflow: visible; }      /* the route finder locks the viewport; this page scrolls */
+.perf-main { width: 100%; max-width: 1120px; margin: 0 auto; padding: 0 16px 40px;
+             display: flex; flex-direction: column; gap: 16px; }
+.perf-loading { color: var(--muted); }
+.perf-intro p { margin: 0 0 6px; max-width: 80ch; }
+.perf-section h2 { font-size: 1.15rem; margin-bottom: 6px; }
+.perf-section h3 { font-size: 1rem; margin: 18px 0 4px; }
+.lede { margin: 0 0 12px; color: var(--muted); max-width: 80ch; }
+.perf-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 900px) { .perf-pair { grid-template-columns: minmax(0, 1fr); } }
+
+.chart { width: 100%; min-height: 320px; }
+.chart-svg { display: block; overflow: visible; }
+.chart-svg:focus-visible { outline: 3px solid color-mix(in srgb, var(--bfs) 45%, transparent); outline-offset: 2px; border-radius: 4px; }
+.chart-svg .grid { stroke: #eceef2; stroke-width: 1; }
+.chart-svg .axis { stroke: #c8cdd5; stroke-width: 1; }
+.chart-svg .crosshair { stroke: #94a3b8; stroke-width: 1; }
+.chart-svg .tick { fill: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; }
+.chart-svg .axis-title { fill: var(--muted); font-size: 12px; }
+.chart-svg .end-label { fill: var(--text); font-size: 12px; font-weight: 600; }
+.chart-svg .end-value { fill: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+.chart-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 4px 0 8px; padding: 0; list-style: none;
+                font-size: .88rem; color: var(--muted); }
+.chart-legend li { display: inline-flex; align-items: center; gap: 7px; }
+.legend-key { display: inline-block; width: 18px; height: 0; border-top: 3px solid; border-radius: 2px; }
+
+.chart-tooltip {
+  position: absolute; z-index: 60; pointer-events: none; min-width: 190px;
+  background: var(--surface); border: 1px solid var(--border-strong); border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, .14); padding: 8px 10px; font-size: .86rem;
+}
+.tip-head { color: var(--faint); font-size: .8rem; margin-bottom: 4px; }
+.tip-row { display: grid; grid-template-columns: 16px auto 1fr; gap: 8px; align-items: center; padding: 2px 0; }
+.tip-key { width: 16px; height: 0; border-top: 3px solid; border-radius: 2px; }
+.tip-row strong { font-variant-numeric: tabular-nums; }
+.tip-label { color: var(--muted); }
+
+.table-wrap { overflow-x: auto; }
+.data-table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+.data-table th, .data-table td { padding: 7px 10px; border-bottom: 1px solid #eef0f3; text-align: left; vertical-align: top; }
+.data-table thead th { font-weight: 600; color: var(--muted); border-bottom-color: var(--border); white-space: nowrap; }
+.data-table tbody th { font-weight: 600; }
+.data-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.verdict { white-space: nowrap; font-size: .84rem; }
+.verdict-close { color: var(--ok-text); }
+.verdict-drifting { color: var(--warn-text); }
+.verdict-none { color: var(--faint); }
+.table-toggle { margin-top: 12px; }
+.table-toggle summary { cursor: pointer; font-weight: 600; font-size: .92rem; }
+.table-toggle[open] summary { margin-bottom: 8px; }
+
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }

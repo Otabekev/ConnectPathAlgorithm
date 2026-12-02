@@ -6,7 +6,7 @@
   <title>ConnectPath</title>
   <meta name="description" content="Find the best introduction route to a professional through mutual contacts.">
   <!-- ?v= forces browsers to fetch fresh files after an update; bump it when CSS/JS change. -->
-  <link rel="stylesheet" href="/static/styles.css?v=0.5.0">
+  <link rel="stylesheet" href="/static/styles.css?v=0.6.0">
 </head>
 <body>
   <header class="topbar">
@@ -21,7 +21,10 @@
         <p class="tagline">Find the best way to reach a professional through mutual contacts</p>
       </div>
     </div>
-    <ul class="stats" id="stats" aria-label="Network size"></ul>
+    <div class="topbar-right">
+      <ul class="stats" id="stats" aria-label="Network size"></ul>
+      <a class="top-link" href="/performance">Performance results &rarr;</a>
+    </div>
   </header>
 
   <nav class="demo-strip" aria-label="Demo cases">
@@ -106,6 +109,6 @@
   <div id="toast" class="toast" role="status" hidden></div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/cytoscape/3.30.4/cytoscape.min.js"></script>
-  <script src="/static/app.js?v=0.5.1"></script>
+  <script src="/static/app.js?v=0.6.0"></script>
 </body>
 </html>
