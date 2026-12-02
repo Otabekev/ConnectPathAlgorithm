@@ -12,7 +12,7 @@ import logging
 import time
 from pathlib import Path
 
-from engine.bfs import bfs_route
+from engine.bfs import bfs, bfs_route
 from engine.db import DB_PATH, get_connection
 from engine.dfs import dfs_routes
 from engine.dijkstra import dijkstra_route
@@ -110,8 +110,18 @@ class NetworkService:
         ]
         return detail
 
-    def network(self):
-        nodes = [self.person_out(pid) for pid in self.graph.people]
+    def network(self, source=None):
+        """Every node and edge. With a source, each node also gets its BFS hop
+        distance from that source (the frontend draws these as rings)."""
+        hops = {}
+        if source is not None:
+            self.require(source)
+            hops, _ = bfs(self.graph, source)
+        nodes = []
+        for pid in self.graph.people:
+            node = self.person_out(pid)
+            node["hops"] = hops.get(pid)
+            nodes.append(node)
         edges = []
         for a in self.graph.people:
             for b in self.graph.neighbors(a):
@@ -119,6 +129,7 @@ class NetworkService:
                     edges.append(self.edge_out(a, b))
         companies = {p.company for p in self.graph.people.values() if p.company}
         return {
+            "source_id": source,
             "nodes": nodes,
             "edges": edges,
             "stats": {"people": len(self.graph), "connections": self.graph.edge_count,

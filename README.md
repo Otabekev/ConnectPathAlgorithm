@@ -18,6 +18,24 @@ stack, BST, and merge sort. Libraries are used **only** for non-algorithm plumbi
 Then open http://127.0.0.1:8000. Interactive API docs are at http://127.0.0.1:8000/docs.
 On a fresh clone the server builds `connectpath.db` from the seed file by itself.
 
+## Using the app
+- **Demo cases** (top row): one click each for the three presentation cases:
+  shortest route to Tim Park, shortest vs. strongest with alternatives, and the
+  "AI Engineer" search including a person with no available path.
+- **Find a route:** pick who to start from and who to reach. The page shows the
+  shortest route (BFS, blue dashed), the strongest route (Dijkstra, orange), the
+  top-K alternatives (Yen's; click one to see it in purple), every DFS route within
+  the hop limit, and how long each algorithm took on the server.
+- **Search role or company:** ranked matches; people with no route are listed last.
+- **The graph:** people are arranged in rings by BFS distance from the start
+  profile; thicker lines mean stronger relationships. Click a person for their
+  profile, then "Route to here" or "Start from here".
+
+The browser only displays results. Every route, ranking and ordering comes from
+the Python engine (a test checks that `app.js` contains no sorting).
+Cytoscape.js loads from a CDN; without internet the graph is replaced by a notice
+and everything else keeps working.
+
 First-time setup (already done in Phase 0):
 ```powershell
 python -m venv .venv
@@ -53,7 +71,7 @@ grows exponentially with it.
 | `app/` | FastAPI plumbing: `main.py` (app), `api.py` (endpoints), `network.py` (engine bridge), `schemas.py` (response shapes). No algorithms. |
 | `engine/` | Hand-written data structures + algorithms. The graded core. |
 | `data/` | Schema, the small seeded network, (Phase 6) generated networks. |
-| `frontend/` | HTML/CSS/JS + Cytoscape.js graph (Phase 4). |
+| `frontend/` | The web page: `index.html`, `styles.css`, `app.js` (display only) + Cytoscape.js graph. |
 | `tests/` | Correctness tests, brute-force oracle, "no libraries" guard. |
 
 ### The engine, file by file
@@ -77,7 +95,8 @@ grows exponentially with it.
 - [x] Phase 0 — setup, venv, FastAPI skeleton running (SQLite chosen over PostgreSQL)
 - [x] Phase 1 — schema + small seeded network (24 people, 36 connections)
 - [x] Phase 2 — core algorithms, hand-written
-- [x] Phase 3 — FastAPI endpoints over the engine (65 passing tests in total)
-- [ ] Phases 4–7 — frontend, integration, performance, delivery
+- [x] Phase 3 — FastAPI endpoints over the engine
+- [x] Phase 4 — web page with the graph, route comparison, ranked search (69 passing tests in total)
+- [ ] Phases 5–7 — integration testing, performance experiments, delivery
 
 See `CONNECTPATH_TODO.md` for the full task list and time estimates.

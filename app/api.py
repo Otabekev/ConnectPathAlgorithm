@@ -41,9 +41,12 @@ def person_detail(person_id: int, net: Network):
 
 
 @router.get("/graph", response_model=GraphOut,
-            summary="The whole network, for drawing the graph")
-def graph(net: Network):
-    return net.network()
+            summary="The whole network, for drawing the graph (optionally with BFS levels)")
+def graph(
+    net: Network,
+    source: Annotated[int | None, Query(description="Add each person's BFS hop distance from this profile")] = None,
+):
+    return net.network(source)
 
 
 @router.get("/routes", response_model=RoutesOut,

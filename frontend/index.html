@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ConnectPath</title>
+  <meta name="description" content="Find the best introduction route to a professional through mutual contacts.">
+  <!-- ?v= forces browsers to fetch fresh files after an update; bump it when CSS/JS change. -->
+  <link rel="stylesheet" href="/static/styles.css?v=0.4.0">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+        <circle cx="6" cy="16" r="4"/><circle cx="16" cy="7" r="4"/><circle cx="26" cy="16" r="4"/>
+        <circle cx="16" cy="25" r="4"/>
+        <path d="M9.5 13.8 13 9.6M19 9.6l3.5 4.2M9.5 18.2 13 22.4" />
+      </svg>
+      <div>
+        <h1>ConnectPath</h1>
+        <p class="tagline">Find the best way to reach a professional through mutual contacts</p>
+      </div>
+    </div>
+    <ul class="stats" id="stats" aria-label="Network size"></ul>
+  </header>
+
+  <nav class="demo-strip" aria-label="Demo cases">
+    <span class="demo-label">Demo cases</span>
+    <button type="button" class="demo-btn" data-case="1"><b>1</b>Shortest route to Tim Park</button>
+    <button type="button" class="demo-btn" data-case="2"><b>2</b>Shortest vs. strongest + alternatives</button>
+    <button type="button" class="demo-btn" data-case="3"><b>3</b>Search "AI Engineer", incl. no-path</button>
+  </nav>
+
+  <main class="layout">
+    <aside class="sidebar">
+      <section class="card">
+        <label class="field-label" for="source-input">Start from</label>
+        <div class="picker">
+          <input id="source-input" type="text" autocomplete="off" spellcheck="false"
+                 placeholder="Type a name" role="combobox" aria-autocomplete="list"
+                 aria-expanded="false" aria-controls="source-list">
+          <ul id="source-list" class="picker-list" role="listbox" hidden></ul>
+        </div>
+        <p class="hint">The graph's rings are measured from this person.</p>
+      </section>
+
+      <div class="tabs" role="tablist" aria-label="Mode">
+        <button type="button" role="tab" id="tab-route" aria-selected="true" aria-controls="panel-route">Find a route</button>
+        <button type="button" role="tab" id="tab-search" aria-selected="false" aria-controls="panel-search">Search role or company</button>
+      </div>
+
+      <section id="panel-route" role="tabpanel" aria-labelledby="tab-route" class="card panel">
+        <label class="field-label" for="target-input">Reach</label>
+        <div class="picker">
+          <input id="target-input" type="text" autocomplete="off" spellcheck="false"
+                 placeholder="Who do you want to meet?" role="combobox" aria-autocomplete="list"
+                 aria-expanded="false" aria-controls="target-list">
+          <ul id="target-list" class="picker-list" role="listbox" hidden></ul>
+        </div>
+        <details class="options">
+          <summary>Options</summary>
+          <div class="option-grid">
+            <label>Alternatives to list <small>(Yen's K)</small>
+              <input id="opt-k" type="number" min="1" max="10" value="5"></label>
+            <label>DFS hop limit <small>(1&ndash;6)</small>
+              <input id="opt-hops" type="number" min="1" max="6" value="4"></label>
+          </div>
+        </details>
+        <button type="button" class="primary" id="find-btn">Find routes</button>
+        <div id="route-results" class="results" aria-live="polite"></div>
+      </section>
+
+      <section id="panel-search" role="tabpanel" aria-labelledby="tab-search" class="card panel" hidden>
+        <form id="search-form" class="search-form">
+          <label class="field-label" for="search-input">Job title or company</label>
+          <div class="search-row">
+            <input id="search-input" type="search" autocomplete="off" placeholder="e.g. AI Engineer, Samsung">
+            <button type="submit" class="primary">Search</button>
+          </div>
+        </form>
+        <div id="search-results" class="results" aria-live="polite"></div>
+      </section>
+    </aside>
+
+    <section class="graph-panel" aria-label="Network graph">
+      <div class="graph-toolbar">
+        <ul class="legend">
+          <li><span class="key key-bfs"></span>Shortest (BFS)</li>
+          <li><span class="key key-dij"></span>Strongest (Dijkstra)</li>
+          <li><span class="key key-alt"></span>Selected alternative</li>
+          <li><span class="dot dot-src"></span>Start</li>
+          <li><span class="dot dot-dst"></span>Target</li>
+        </ul>
+        <button type="button" id="reset-view" class="ghost">Reset view</button>
+      </div>
+      <div id="graph" class="graph"></div>
+      <p class="graph-caption">Rings = BFS distance from the start profile &middot; thicker line = stronger relationship &middot; click a person for details</p>
+      <div id="profile-card" class="profile-card" hidden></div>
+      <div id="graph-fallback" class="graph-fallback" hidden>
+        <strong>The graph could not be drawn.</strong>
+        The Cytoscape.js library did not load (no internet connection?). Routes and search still work.
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/cytoscape/3.30.4/cytoscape.min.js"></script>
+  <script src="/static/app.js?v=0.4.0"></script>
+</body>
+</html>

@@ -35,10 +35,11 @@
 - [x] Wire algorithms to real DB data (loaded once at startup), "no path" = `reachable: false`, unknown person = 404 — **1.5 h**
 - [x] *Extra:* per-algorithm timings in every response, auto-build DB on a fresh clone, 21 API tests + no-libraries guard over `app/` (65 total)
 
-## Phase 4 — Frontend (HTML / CSS / JS + Cytoscape.js)  ·  ~6 h
-- [ ] Page layout: search box, results list, start-profile picker — **2 h**
-- [ ] Cytoscape.js graph rendering of the network — **2 h**
-- [ ] Highlight & compare routes on the graph (shortest vs. stronger vs. alternatives) — **2 h**
+## Phase 4 — Frontend (HTML / CSS / JS + Cytoscape.js)  ·  ~6 h  ✅
+- [x] Page layout: name pickers (start + target), route and search tabs, ranked results — **2 h**
+- [x] Cytoscape.js graph, laid out in rings by BFS distance (levels computed by the Python engine) — **2 h**
+- [x] Highlight & compare routes: BFS blue dashed, Dijkstra orange, selected alternative purple; strength labels — **2 h**
+- [x] *Extra:* 3 one-click demo-case buttons, profile card on node click, timings panel, search matches shown on the graph, phone layout, offline fallback if the CDN is unreachable
 
 ## Phase 5 — Integration & correctness testing  ·  ~4 h
 - [ ] Connect frontend ↔ API end to end — **1.5 h**

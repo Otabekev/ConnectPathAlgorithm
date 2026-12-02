@@ -69,8 +69,13 @@ class GraphStats(BaseModel):
     default_source_id: int | None    # the profile named "You", if present
 
 
+class GraphNodeOut(PersonOut):
+    hops: int | None                 # BFS distance from `source_id` (None: unreachable / no source)
+
+
 class GraphOut(BaseModel):
-    nodes: list[PersonOut]
+    source_id: int | None            # the profile the hop levels are measured from
+    nodes: list[GraphNodeOut]
     edges: list[EdgeOut]
     stats: GraphStats
 

@@ -33,8 +33,25 @@ class TestMeta(ApiTestCase):
                          {"status": "ok", "people": 24, "connections": 36})
 
     def test_front_door_and_docs(self):
-        self.assertIn("ConnectPath", self.client.get("/").text)
+        page = self.client.get("/")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("<title>ConnectPath</title>", page.text)
+        self.assertIn('id="graph"', page.text)
         self.assertEqual(self.client.get("/docs").status_code, 200)
+
+    def test_frontend_assets_are_served(self):
+        js = self.client.get("/static/app.js")
+        self.assertEqual(js.status_code, 200)
+        self.assertIn("javascript", js.headers["content-type"])
+        css = self.client.get("/static/styles.css")
+        self.assertEqual(css.status_code, 200)
+        self.assertIn("text/css", css.headers["content-type"])
+
+    def test_frontend_only_displays(self):
+        # The browser must not do the algorithm work: no sorting in the JS.
+        # Every ordering it shows comes from the engine via the API.
+        js = self.client.get("/static/app.js").text
+        self.assertNotIn(".sort(", js)
 
 
 class TestPeople(ApiTestCase):
@@ -83,6 +100,24 @@ class TestGraph(ApiTestCase):
             self.assertEqual(e["cost"], 11 - e["strength"])
             pairs.add((e["source"], e["target"]))
         self.assertEqual(len(pairs), 36)
+        self.assertIsNone(g["source_id"])
+        self.assertTrue(all(n["hops"] is None for n in g["nodes"]))
+
+    def test_bfs_levels_from_a_source(self):
+        g = self.get_ok(f"/api/graph?source={YOU}")
+        self.assertEqual(g["source_id"], YOU)
+        hops = {n["id"]: n["hops"] for n in g["nodes"]}
+        self.assertEqual(hops[YOU], 0)
+        self.assertEqual((hops[ALI], hops[BOB]), (1, 1))
+        self.assertEqual((hops[TIM], hops[FRED]), (2, 2))
+        self.assertIsNone(hops[LEO])                          # unreachable
+        levels = {}
+        for h in hops.values():
+            levels[h] = levels.get(h, 0) + 1
+        self.assertEqual(levels, {0: 1, 1: 4, 2: 11, 3: 7, None: 1})
+
+    def test_bfs_levels_unknown_source_is_404(self):
+        self.assertEqual(self.client.get("/api/graph?source=999").status_code, 404)
 
 
 class TestRoutes(ApiTestCase):
