@@ -58,10 +58,15 @@
   - network size doubling · DFS hop limit · BST insertion order · density · Yen's K
 - [x] Results: `perf/RESULTS.md` (tables + conclusions computed from the data) and a **Performance page** in the app with charts — **1 h**
 
-## Phase 7 — Delivery & demo  ·  ~4 h
-- [ ] Write README (how to run, what each algorithm does) — **1 h**
-- [ ] Prepare slides (3 demo cases + performance results) — **1.5 h**
-- [ ] Rehearse the demo + final bug fixing — **1.5 h**
+## Phase 7 — Delivery & demo  ·  ~4 h  ✅ (except what only you can do)
+- [x] README rewritten for a reader: quick start, how it works, correctness, performance — **1 h**
+- [x] Slides: 16-slide deck (problem, algorithms, 3 demo cases as backup, performance, correctness), speaker notes on every slide — **1.5 h**
+- [x] Demo run-sheet with timings, backup plans and likely questions with answers (`docs/demo-script.md`) — **1.5 h**
+- [x] Cytoscape.js stored in the project, so the demo needs no internet
+- [x] Fresh-clone check: clean copy builds its database, all tests pass, every page loads
+- [x] Rehearsal in the browser: every step of the run-sheet matches what the app shows
+- [ ] **You:** fill in the slide placeholders (team names, course, date)
+- [ ] **You:** rehearse it out loud with the run-sheet, and study the Q&A section
 
 ---
 

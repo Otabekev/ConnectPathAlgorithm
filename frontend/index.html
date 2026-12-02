@@ -101,14 +101,17 @@
       <div id="profile-card" class="profile-card" hidden></div>
       <div id="graph-fallback" class="graph-fallback" hidden>
         <strong>The graph could not be drawn.</strong>
-        The Cytoscape.js library did not load (no internet connection?). Routes and search still work.
+        The Cytoscape.js graph library did not load. Routes and search still work.
       </div>
     </section>
   </main>
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/cytoscape/3.30.4/cytoscape.min.js"></script>
-  <script src="/static/app.js?v=0.6.0"></script>
+  <!-- Cytoscape.js 3.30.4 (MIT, see vendor/cytoscape.LICENSE.txt), served from the project so
+       the demo works without internet. The CDN is only a backup if the local file is missing. -->
+  <script src="/static/vendor/cytoscape.min.js?v=3.30.4"></script>
+  <script>window.cytoscape || document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/cytoscape/3.30.4/cytoscape.min.js"><\/script>')</script>
+  <script src="/static/app.js?v=0.7.0"></script>
 </body>
 </html>

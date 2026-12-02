@@ -54,6 +54,16 @@ class TestMeta(ApiTestCase):
         self.assertEqual(css.status_code, 200)
         self.assertIn("text/css", css.headers["content-type"])
 
+    def test_graph_library_is_served_locally(self):
+        # The demo must not depend on classroom internet.
+        page = self.client.get("/").text
+        self.assertIn('src="/static/vendor/cytoscape.min.js', page)
+        self.assertLess(page.index("/static/vendor/cytoscape.min.js"), page.index("cdnjs"))  # local first
+        lib = self.client.get("/static/vendor/cytoscape.min.js")
+        self.assertEqual(lib.status_code, 200)
+        self.assertIn('"3.30.4"', lib.text)
+        self.assertEqual(self.client.get("/static/vendor/cytoscape.LICENSE.txt").status_code, 200)
+
     def test_frontend_only_displays(self):
         # The browser must not do the algorithm work: no sorting in the JS.
         # Every ordering it shows comes from the engine via the API.
