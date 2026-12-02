@@ -85,8 +85,8 @@ function createPicker(input, list, { onSelect, onType, onEnter, restore }) {
   async function load() {
     const mine = ++requestNo;
     try {
-      const q = input.value.trim();
-      const people = await api(`/api/people?q=${encodeURIComponent(q)}&limit=8`);
+      const q = selected && input.value === selected.name ? "" : input.value.trim();
+      const people = await api(`/api/people?q=${encodeURIComponent(q)}&limit=1000`);   // everyone; the list scrolls
       if (mine !== requestNo) return;          // a newer keystroke won
       items = people;
       active = items.length ? 0 : -1;
@@ -102,6 +102,8 @@ function createPicker(input, list, { onSelect, onType, onEnter, restore }) {
         <span>${esc(p.name)}</span><small>${esc(role(p))}</small>
       </li>`).join("");
     list.hidden = items.length === 0;
+    const current = list.querySelector('[aria-selected="true"]');
+    if (current) current.scrollIntoView({ block: "nearest" });   // follow the arrow keys
     input.setAttribute("aria-expanded", String(!list.hidden));
   }
 

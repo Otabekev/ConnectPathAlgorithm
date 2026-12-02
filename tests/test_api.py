@@ -83,7 +83,7 @@ class TestPeople(ApiTestCase):
 
     def test_limit_is_validated(self):
         self.assertEqual(self.client.get("/api/people?limit=0").status_code, 422)
-        self.assertEqual(self.client.get("/api/people?limit=51").status_code, 422)
+        self.assertEqual(self.client.get("/api/people?limit=1001").status_code, 422)
 
     def test_person_detail_lists_strongest_connections_first(self):
         tim = self.get_ok(f"/api/people/{TIM}")

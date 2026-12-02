@@ -31,7 +31,7 @@ Network = Annotated[NetworkService, Depends(get_network)]
 def find_people(
     net: Network,
     q: Annotated[str, Query(max_length=100, description="Name prefix; empty = everyone")] = "",
-    limit: Annotated[int, Query(ge=1, le=50)] = 10,
+    limit: Annotated[int, Query(ge=1, le=1000)] = 10,
 ):
     return net.find_people(q, limit)
 
