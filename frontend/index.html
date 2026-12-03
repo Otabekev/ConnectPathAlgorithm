@@ -6,7 +6,7 @@
   <title>ConnectPath</title>
   <meta name="description" content="Find the best introduction route to a professional through mutual contacts.">
   <!-- ?v= forces browsers to fetch fresh files after an update; bump it when CSS/JS change. -->
-  <link rel="stylesheet" href="/static/styles.css?v=0.6.0">
+  <link rel="stylesheet" href="/static/styles.css?v=0.14.2">
 </head>
 <body>
   <header class="topbar">
@@ -93,10 +93,13 @@
           <li><span class="key key-alt"></span>Selected alternative</li>
           <li><span class="dot dot-src"></span>Start</li>
           <li><span class="dot dot-dst"></span>Target</li>
+          <li><span class="num-chip">9</span>Strength (1–10)</li>
+          <li><span class="num-chip">2.</span>Order of introductions</li>
         </ul>
         <button type="button" id="reset-view" class="ghost">Reset view</button>
       </div>
       <div id="graph" class="graph"></div>
+      <div id="map-labels" class="map-labels" aria-hidden="true" hidden></div>
       <p class="graph-caption">Rings = BFS distance from the start profile &middot; thicker line = stronger relationship &middot; hover or click a person for details &middot; all profiles are fictional</p>
       <div id="profile-card" class="profile-card" hidden></div>
       <div id="graph-fallback" class="graph-fallback" hidden>
@@ -112,6 +115,6 @@
        the demo works without internet. The CDN is only a backup if the local file is missing. -->
   <script src="/static/vendor/cytoscape.min.js?v=3.30.4"></script>
   <script>window.cytoscape || document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/cytoscape/3.30.4/cytoscape.min.js"><\/script>')</script>
-  <script src="/static/app.js?v=0.8.3"></script>
+  <script src="/static/app.js?v=0.14.2"></script>
 </body>
 </html>

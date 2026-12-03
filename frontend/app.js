@@ -165,7 +165,7 @@ const CY_STYLE = [
       "background-color": "#ffffff",
       "border-width": 2, "border-color": "#64748b",
       "width": "mapData(degree, 0, 15, 20, 38)", "height": "mapData(degree, 0, 15, 20, 38)",
-      "label": "data(name)", "font-size": 12, "color": "#0f172a",
+      "label": "data(label)", "font-size": 12, "color": "#0f172a",
       "text-valign": "bottom", "text-margin-y": 4,
       "text-background-color": "#ffffff", "text-background-opacity": 0.85, "text-background-padding": 2,
       "transition-property": "opacity", "transition-duration": "180ms",
@@ -195,60 +195,314 @@ const CY_STYLE = [
   { selector: "node.src", style: { "background-color": "#0f172a", "border-color": "#0f172a", "font-weight": 700 } },
   { selector: "node.dst", style: { "background-color": "#facc15", "border-color": "#0f172a", "border-width": 3, "font-weight": 700 } },
   { selector: "node:selected", style: { "overlay-color": "#1d4ed8", "overlay-opacity": 0.15, "overlay-padding": 6 } },
-  /* Large networks: names would overlap, so only the people that matter get one. */
-  { selector: "node.big", style: { "text-opacity": 0, "text-background-opacity": 0,
-      "width": 34, "height": 34, "border-width": 5, "background-color": "#cbd5e1" } },
-  { selector: "node.big.src", style: { "background-color": "#0f172a", "width": 52, "height": 52 } },
-  { selector: "node.big.dst", style: { "background-color": "#facc15", "width": 52, "height": 52 } },
-  { selector: "node.big.on-route", style: { "background-color": "#ffffff" } },
-  { selector: "node.big.src.on-route", style: { "background-color": "#0f172a" } },
-  { selector: "node.big.dst.on-route", style: { "background-color": "#facc15" } },
-  { selector: "node.big.on-route, node.big.match, node.big.src, node.big.dst, node.big.hover", style: {
-      "text-opacity": 1, "text-background-opacity": 0.9, "font-size": 26, "z-index": 30,
-  } },
-  { selector: "edge.big", style: { "width": 1, "opacity": 0.35 } },
-  { selector: "edge.big.faded", style: { "opacity": 0.06 } },
-  { selector: "edge.big.route", style: { "width": 8, "opacity": 1, "font-size": 22 } },
+  /* Large networks: a map of the network grouped by company. The map scales
+     with the zoom like any map; only the few labelled things are resized each
+     frame to stay readable (scaleLabels). Unlabelled people carry no text at
+     all, so a frame never measures 500 hidden names. */
+  /* Every map colour is opaque: blending ~1,500 see-through lines and 500
+     outlined dots on every frame was most of the cost of moving the map. */
+  { selector: "node.big", style: { "label": "", "width": 52, "height": 52, "border-width": 0,
+      "background-color": "#aab5c3", "transition-property": "none" } },
+  { selector: "node.big.unreachable", style: { "border-width": 3, "border-style": "dashed",
+      "border-color": "#475569", "background-color": "#ffffff" } },
+  { selector: "edge.big", style: { "line-color": "#d3d9e1", "opacity": 1, "width": 3,
+      "curve-style": "haystack", "haystack-radius": 0, "transition-property": "none" } },
+  { selector: "edge.big.inter", style: { "line-color": "#e5e8ed" } },
+  { selector: "node.big.faded", style: { "background-color": "#dde2e8", "opacity": 1 } },
+  { selector: "edge.big.faded", style: { "line-color": "#f2f4f7", "opacity": 1 } },
+  /* Level of detail, as on a map: zoomed out, the connections inside a
+     company are an unreadable blur, so they are not drawn (half the work of
+     every frame); they appear once you zoom in. A route is always drawn. */
+  { selector: "edge.big.lod", style: { "display": "none" } },
+  { selector: "edge.big.lod.route", style: { "display": "element" } },
+  { selector: "node.big.on-route, node.big.match, node.big.src, node.big.dst", style: {
+      "label": "data(label)", "text-opacity": 1, "text-background-opacity": 0.92, "opacity": 1, "z-index": 30,
+      "border-color": "#0f172a", "background-color": "#ffffff", "font-weight": 700 } },
+  { selector: "node.big.src", style: { "background-color": "#0f172a" } },
+  { selector: "node.big.dst", style: { "background-color": "#facc15" } },
+  { selector: "edge.big.route", style: { "opacity": 1, "curve-style": "straight" } },
+  { selector: "edge.big.bfs", style: { "line-color": "#1d4ed8" } },
+  { selector: "edge.big.dij", style: { "line-color": "#c2410c" } },
+  { selector: "edge.big.alt", style: { "line-color": "#7e22ce" } },
+  { selector: "node.big.faded", style: { "label": "", "border-width": 0, "background-color": "#dde2e8" } },
+  /* Company names are page text floating over the map (see placeMapLabels);
+     these invisible anchors only mark where each name goes. */
+  { selector: "node.company", style: { "label": "", "width": 1, "height": 1, "border-width": 0,
+      "background-opacity": 0, "events": "no", "transition-property": "none" } },
 ];
 
-const BIG_NETWORK = 60;       // above this, use ring positions and hide most names
+/* Keep the labelled people, route lines and company names the same size on
+   screen whatever the zoom (k = model units per screen pixel). Only a few
+   dozen elements, so it runs on every animation frame while zooming. */
+let scaleFrame = 0;
+function scaleLabels() {
+  if (!isBig()) return;
+  const k = 1 / cy.zoom();
+  cy.batch(() => {
+    cy.nodes(".on-route, .match, .src, .dst").not(".faded").style({
+      "width": 15 * k, "height": 15 * k, "border-width": 2.5 * k, "font-size": 13 * k,
+      "text-margin-y": 3 * k, "text-background-padding": 2 * k,
+    });
+    cy.nodes(".src, .dst").not(".faded").style({ "width": 21 * k, "height": 21 * k });
+    cy.edges(".route").style({ "width": 4.5 * k, "font-size": 12 * k,
+                               "text-background-padding": 2 * k, "text-border-width": k });
+    cy.edges(".bfs").style({ "line-dash-pattern": [8 * k, 5 * k] });
+    cy.nodes(".hover").style({ "font-size": 14 * k });
+  });
+}
+/* One update per animation frame while the map moves: keep labels readable
+   (only when the zoom changed) and carry the company names along. */
+let scaledAt = 0;
+function scheduleScale() {
+  if (scaleFrame) return;
+  scaleFrame = requestAnimationFrame(() => {
+    scaleFrame = 0;
+    if (cy.zoom() !== scaledAt) { scaledAt = cy.zoom(); scaleLabels(); levelOfDetail(); }
+    placeMapLabels();
+  });
+}
 
-/* Positions for a large network: one band of rings per BFS level, so a crowded
-   level wraps onto several concentric circles instead of one enormous one.
-   People are placed company by company (grouped, not sorted). */
-function ringPositions(nodes) {
-  const levels = new Map();
-  let maxHops = 0;
-  for (const n of nodes) if (n.hops !== null && n.hops > maxHops) maxHops = n.hops;
+const DETAIL_ZOOM = 0.3;      // closer than this, show the connections inside companies
+let detailShown = null;
+function levelOfDetail() {
+  if (!isBig()) return;
+  const show = cy.zoom() >= DETAIL_ZOOM;
+  if (show === detailShown) return;
+  detailShown = show;
+  cy.batch(() => {
+    if (show) cy.edges(".intra").removeClass("lod");
+    else cy.edges(".intra").addClass("lod");
+  });
+}
+
+/* Company names: ordinary page text over the map. Moving 18 bits of page
+   text costs the browser almost nothing; drawing them into the graph on every
+   frame was about a third of each frame. */
+let mapLabels = [];
+const LABEL_SHIFT = {
+  right: "translate(6px, -50%)", left: "translate(calc(-100% - 6px), -50%)",
+  top: "translate(-50%, calc(-100% - 4px))", bottom: "translate(-50%, 4px)",
+  center: "translate(-50%, -50%)",
+};
+function buildMapLabels(labels) {
+  const layer = $("#map-labels");
+  layer.replaceChildren();
+  mapLabels = labels.map((l, i) => {
+    const el = document.createElement("span");
+    el.className = "map-label";
+    el.textContent = l.name;
+    layer.appendChild(el);
+    return { id: `company-${i}`, el, shift: LABEL_SHIFT[l.side] };
+  });
+  layer.hidden = labels.length === 0;
+}
+function placeMapLabels() {
+  if (!mapLabels.length) return;
+  const g = $("#graph"), layer = $("#map-labels");
+  layer.style.left = `${g.offsetLeft}px`;
+  layer.style.top = `${g.offsetTop}px`;
+  layer.style.width = `${g.offsetWidth}px`;
+  layer.style.height = `${g.offsetHeight}px`;
+  layer.classList.toggle("dim", state.view !== "overview");
+  for (const m of mapLabels) {
+    const p = cy.getElementById(m.id).renderedPosition();
+    m.el.style.transform = `translate(${p.x}px, ${p.y}px) ${m.shift}`;
+  }
+}
+
+/* -------------------------------------------------------- network map */
+/* What the large-network map is currently showing; used to redraw after a
+   resize. Nothing here computes a route or an order: it only frames and
+   labels what the API returned. */
+const CAPTIONS = {
+  rings: "Rings = BFS distance from the start profile · thicker line = stronger relationship · hover or click a person for details · all profiles are fictional",
+  overview: "Each cluster is a company · lines are connections · hover a dot for a name, click it for details · all profiles are fictional",
+  routes: "The route across the network map: each line is one introduction · everyone else is faded · scroll to zoom, “Reset view” shows the whole map",
+  matches: "The matches on the network map · everyone else is faded · click a person for details",
+  nopath: "No route: the target is not connected to the start’s part of the network",
+};
+
+function isBig() { return !!cy && cy.nodes(".big").length > 0; }
+
+function setCaption(type) {
+  state.view = type;
+  requestAnimationFrame(placeMapLabels);
+  $(".graph-caption").textContent = CAPTIONS[type === "overview" && !isBig() ? "rings" : type];
+}
+
+let basePos = {};             // each person's place on the map
+let moved = [];               // people nudged aside so their names stay readable
+
+function restorePositions() {
+  if (!moved.length) return;
+  cy.batch(() => { for (const id of moved) cy.getElementById(id).position(basePos[id]); });
+  moved = [];
+}
+
+/* Labelled people that end up on top of each other (colleagues in the same
+   company disc) are nudged apart vertically until their name boxes, about
+   170 x 34 screen pixels each, no longer overlap. Everyone else stays put. */
+function declutter(nodes) {
+  const list = nodes.toArray();
+  if (list.length < 2) return;
+  const k = 1 / cy.zoom();
+  const boxW = 170 * k, boxH = 34 * k;
+  const pos = list.map((n) => ({ ...n.position() }));
+  for (let iter = 0; iter < 80; iter++) {
+    let clash = false;
+    for (let i = 0; i < pos.length; i++) {
+      for (let j = i + 1; j < pos.length; j++) {
+        const dx = pos[j].x - pos[i].x, dy = pos[j].y - pos[i].y;
+        if (Math.abs(dx) >= boxW || Math.abs(dy) >= boxH) continue;
+        clash = true;
+        const push = (boxH - Math.abs(dy)) / 2 + 0.5 * k;
+        const dir = dy > 0 || (dy === 0 && j % 2) ? 1 : -1;
+        pos[i].y -= dir * push;
+        pos[j].y += dir * push;
+      }
+    }
+    if (!clash) break;
+  }
+  cy.batch(() => list.forEach((n, i) => {
+    const p = pos[i], b = n.position();
+    if (p.x !== b.x || p.y !== b.y) { n.position(p); moved.push(n.id()); }
+  }));
+}
+
+/* Frame some people (plus padding), keep their names readable and apart. */
+function frame(eles, type) {
+  restorePositions();
+  cy.fit(eles, 60);
+  scaleLabels();
+  declutter(eles);
+  cy.fit(eles, 60);
+  scaleLabels();
+  levelOfDetail();
+  setCaption(type);
+}
+
+function showOverview() {
+  if (!cy) return;
+  restorePositions();
+  cy.fit(undefined, 20);
+  scaleLabels();
+  levelOfDetail();
+  setCaption("overview");
+}
+
+function refreshView() {
+  if (!cy) return;
+  if (!isBig()) { cy.fit(undefined, 30); return; }
+  const v = state.view || "overview";
+  if (v === "routes") frame(cy.nodes(".on-route, .src, .dst"), v);
+  else if (v === "matches") frame(cy.nodes(".match, .src"), v);
+  else if (v === "nopath") frame(cy.nodes(".src, .dst"), v);
+  else showOverview();
+}
+
+const BIG_NETWORK = 60;       // above this, draw the company map
+
+/* Points along a spiral, each `step` apart from the previous one, so people
+   next to each other in the list (teammates) sit side by side. */
+function spiral(count, step) {
+  const pts = [];
+  const b = step / (2 * Math.PI);           // the arms are `step` apart
+  let theta = Math.PI;
+  for (let i = 0; i < count; i++) {
+    const r = b * theta;
+    pts.push({ x: r * Math.cos(theta), y: r * Math.sin(theta) });
+    theta += step / Math.max(r, step / 2);
+  }
+  return pts;
+}
+
+/* The map of a large network: every company is a disc of its people (in id
+   order, so teams stay together), the discs sit on a ring, and anyone with
+   no company (the start profile "You") sits in the middle. */
+function companyMap(nodes) {
+  const step = 95;            // space between neighbours inside a company
+  const groups = new Map();
+  const middle = [];
   for (const n of nodes) {
-    const level = n.hops === null ? maxHops + 1 : n.hops;
-    if (!levels.has(level)) levels.set(level, new Map());
-    const groups = levels.get(level);
+    if (!n.company) { middle.push(n); continue; }
     if (!groups.has(n.company)) groups.set(n.company, []);
     groups.get(n.company).push(n);
   }
-  const positions = {};
-  const spacing = 46;
-  let radius = 0;
-  for (let level = 0; level <= maxHops + 1; level++) {
-    if (!levels.has(level)) continue;
-    const members = [];
-    for (const group of levels.get(level).values()) members.push(...group);
-    if (level === 0) { positions[members[0].id] = { x: 0, y: 0 }; continue; }
-    radius += 150;
-    let placed = 0;
-    while (placed < members.length) {
-      const room = Math.max(4, Math.floor((2 * Math.PI * radius) / spacing));
-      const count = Math.min(room, members.length - placed);
-      for (let i = 0; i < count; i++) {
-        const angle = (2 * Math.PI * i) / count - Math.PI / 2;
-        positions[members[placed + i].id] = { x: radius * Math.cos(angle), y: radius * Math.sin(angle) };
-      }
-      placed += count;
-      if (placed < members.length) radius += spacing;
-    }
+  const discs = [];
+  for (const [name, members] of groups) {
+    const pts = spiral(members.length, step);
+    let radius = step;
+    for (const p of pts) radius = Math.max(radius, Math.hypot(p.x, p.y) + step * 0.6);
+    discs.push({ name, members, pts, radius });
   }
-  return positions;
+  /* Two staggered rings: every second company sits on an inner ring, the
+     others on an outer ring, all at equal angles. Neighbours then share the
+     circle instead of queueing round one long ring, so the whole map is much
+     smaller and everything shows bigger on screen. Each ring is pulled in as
+     close as it can come without any two discs (or You) touching. */
+  const gap = 90;             // the least space between two companies
+  const n = discs.length;
+  const angleOf = (i) => -Math.PI / 2 + (2 * Math.PI * i) / n;
+  const place = (rIn, rOut, i) => {
+    const R = i % 2 ? rIn : rOut, a = angleOf(i);
+    return { x: R * Math.cos(a), y: R * Math.sin(a) };
+  };
+  const clear = (rIn, rOut) => {
+    for (let i = 0; i < n; i++) {
+      const p = place(rIn, rOut, i);
+      if (Math.hypot(p.x, p.y) < discs[i].radius + gap + 40) return false;      // keep You visible
+      for (const j of [i + 1, i + 2]) {                                         // neighbours on both rings
+        if (n < 3 || j - i >= n) continue;
+        const k = j % n, q = place(rIn, rOut, k);
+        if (Math.hypot(p.x - q.x, p.y - q.y) < discs[i].radius + discs[k].radius + gap) return false;
+      }
+      if (i === n - 1 && n > 2) {                                               // the ring closes
+        for (const k of [0, 1]) {
+          const q = place(rIn, rOut, k);
+          if (Math.hypot(p.x - q.x, p.y - q.y) < discs[i].radius + discs[k].radius + gap) return false;
+        }
+      }
+    }
+    return true;
+  };
+  let rIn = 200;
+  while (rIn < 20000 && !clear(rIn, Math.max(rIn, 1))) {
+    // grow the inner ring until inner discs clear each other and You
+    let innerOk = true;
+    for (let i = 1; i < n; i += 2) {
+      const p = place(rIn, rIn, i);
+      if (Math.hypot(p.x, p.y) < discs[i].radius + gap + 40) innerOk = false;
+      const k = (i + 2) % n;
+      if (n > 3 && k % 2 === 1) {
+        const q = place(rIn, rIn, k);
+        if (Math.hypot(p.x - q.x, p.y - q.y) < discs[i].radius + discs[k].radius + gap) innerOk = false;
+      }
+    }
+    if (innerOk) break;
+    rIn += 10;
+  }
+  let rOut = rIn;
+  while (rOut < 30000 && !clear(rIn, rOut)) rOut += 10;
+
+  const positions = {}, labels = [];
+  discs.forEach((d, i) => {
+    const a = angleOf(i);
+    const { x: x0, y: y0 } = place(rIn, rOut, i);
+    d.members.forEach((m, j) => { positions[m.id] = { x: x0 + d.pts[j].x, y: y0 + d.pts[j].y }; });
+    // outer discs: the name goes outside, away from the centre; inner discs
+    // have no free side, so their name sits on the disc itself (with a white
+    // halo) and can only ever cover its own people
+    if (i % 2) {
+      labels.push({ name: d.name, side: "center", x: x0, y: y0 });
+    } else {
+      const ux = Math.cos(a), uy = Math.sin(a);
+      const side = ux > 0.15 ? "right" : ux < -0.15 ? "left" : uy < 0 ? "top" : "bottom";
+      labels.push({ name: d.name, side, x: x0 + ux * (d.radius + 14), y: y0 + uy * (d.radius + 14) });
+    }
+  });
+  const centre = spiral(middle.length, step);
+  middle.forEach((n, i) => { positions[n.id] = i === 0 ? { x: 0, y: 0 } : centre[i]; });
+  return { positions, labels };
 }
 
 function edgeId(a, b) { return a < b ? `e${a}-${b}` : `e${b}-${a}`; }
@@ -270,45 +524,71 @@ async function loadGraph(sourceId) {
   for (const n of data.nodes) if (n.hops !== null && n.hops > maxHops) maxHops = n.hops;
 
   const big = data.nodes.length > BIG_NETWORK;
+  const companyOf = {};
+  for (const n of data.nodes) companyOf[n.id] = n.company;
   const elements = [];
   for (const n of data.nodes) {
-    elements.push({ group: "nodes", data: { ...n, id: String(n.id), ring: ringOf(n, maxHops) },
+    elements.push({ group: "nodes", data: { ...n, id: String(n.id), label: n.name, ring: ringOf(n, maxHops) },
                     classes: `${n.hops === null ? "unreachable" : ""} ${big ? "big" : ""}` });
   }
   for (const e of data.edges) {
     elements.push({ group: "edges", data: { id: edgeId(e.source, e.target),
       source: String(e.source), target: String(e.target), strength: e.strength, cost: e.cost },
-      classes: big ? "big" : "" });
+      // "inter": a connection between two companies, drawn lighter on the map
+      classes: big ? `big ${companyOf[e.source] === companyOf[e.target] ? "intra" : "inter"}` : "" });
   }
 
   if (!cy) {
     cy = cytoscape({
       container: $("#graph"), elements, style: CY_STYLE,
       minZoom: 0.05, maxZoom: 2.5,
+      pixelRatio: big ? 1 : "auto",   // the 500-person map: a quarter fewer pixels per frame
     });
-    cy.on("tap", "node", (evt) => showProfile(Number(evt.target.id())));
-    cy.on("mouseover", "node", (evt) => evt.target.addClass("hover"));
-    cy.on("mouseout", "node", (evt) => evt.target.removeClass("hover"));
+    cy.on("tap", "node", (evt) => {
+      if (!evt.target.hasClass("company")) showProfile(Number(evt.target.id()));
+    });
+    cy.on("viewport", scheduleScale);
+    // Whole-network view of a large network: show a hovered name at a readable size.
+    cy.on("mouseover", "node.big", (evt) => {
+      const n = evt.target;
+      if (n.hasClass("company")) return;
+      n.addClass("hover").style({ "label": n.data("label"), "font-size": 14 / cy.zoom(),
+        "text-opacity": 1, "text-background-opacity": 0.92, "z-index": 40 });
+    });
+    cy.on("mouseout", "node.big", (evt) => {
+      evt.target.removeClass("hover").removeStyle("label font-size text-opacity text-background-opacity z-index");
+    });
     cy.on("tap", (evt) => { if (evt.target === cy) hideProfile(); });
-    // When the panel changes size (window resize, layout settling), keep the
-    // whole network in view.
+    // When the panel changes size (window resize, layout settling), redraw
+    // the current view so it fits again.
     let fitTimer = null;
     new ResizeObserver(() => {
       clearTimeout(fitTimer);
-      fitTimer = setTimeout(() => { cy.resize(); cy.fit(undefined, 30); }, 60);
+      fitTimer = setTimeout(() => { cy.resize(); refreshView(); }, 60);
     }).observe($("#graph"));
   } else {
     cy.elements().remove();
     cy.add(elements);
   }
   cy.resize();                       // measure the container before laying out
-  const positions = big ? ringPositions(data.nodes) : null;
-  cy.layout(big ? {
-    name: "preset",
-    positions: (node) => positions[node.id()],
-    padding: 20,
-    animate: false,
-  } : {
+  if (big) {
+    const map = companyMap(data.nodes);
+    basePos = map.positions;
+    moved = [];
+    cy.batch(() => {
+      cy.nodes().forEach((n) => { n.position(map.positions[n.id()]); });
+      map.labels.forEach((l, i) => cy.add({ group: "nodes", classes: "company",
+        data: { id: `company-${i}`, name: l.name }, position: { x: l.x, y: l.y } }));
+    });
+    buildMapLabels(map.labels);
+    detailShown = null;
+    showOverview();
+    markEndpoints();
+    placeMapLabels();
+    return data;
+  }
+  buildMapLabels([]);
+  cy.layout({
     name: "concentric",
     concentric: (node) => node.data("ring"),
     levelWidth: () => 1,
@@ -319,6 +599,7 @@ async function loadGraph(sourceId) {
     animate: false,
   }).run();
   cy.fit(undefined, 30);
+  setCaption("overview");
   markEndpoints();
   return data;
 }
@@ -330,16 +611,36 @@ function markEndpoints() {
   if (state.target) cy.getElementById(String(state.target.id)).addClass("dst");
 }
 
+function resetLabels() {
+  cy.nodes(":not(.company)").forEach((n) => { n.data("label", n.data("name")); });
+}
+
+/* Number a route's stops on the graph in the order of the introductions:
+   "You (start)", "1. Ali Hassan", "Tim Park (target)". With two routes shown,
+   a person on both keeps the number from the first one. */
+function numberStops(ids) {
+  const last = ids.length - 1;
+  ids.forEach((id, j) => {
+    const n = cy.getElementById(String(id));
+    const name = n.data("name");
+    if (j === 0) n.data("label", last === 0 ? name : `${name} (start)`);
+    else if (j === last) n.data("label", `${name} (target)`);
+    else if (n.data("label") === name) n.data("label", `${j}. ${name}`);
+  });
+}
+
 /* Highlight a list of {route, cls}; everything else fades. Empty = clear. */
 function highlight(items) {
   if (!cy) return;
   cy.batch(() => {
     cy.elements().removeStyle();
-    cy.elements().removeClass("faded route bfs dij alt on-route match");
+    cy.elements().removeClass("faded route bfs dij alt on-route match lab-up");
+    resetLabels();
     if (!items.length) return;
     cy.elements().addClass("faded");
     for (const { route, cls } of items) {
       const ids = route.people.map((p) => p.id);
+      numberStops(ids);
       for (const id of ids) cy.getElementById(String(id)).removeClass("faded").addClass("on-route");
       for (let i = 0; i + 1 < ids.length; i++) {
         cy.getElementById(edgeId(ids[i], ids[i + 1])).removeClass("faded").addClass(`route ${cls}`);
@@ -347,23 +648,11 @@ function highlight(items) {
     }
     cy.nodes(".src, .dst").removeClass("faded");
   });
-  // In a large network, zoom to the route so its names can be read.
-  if (items.length && cy.nodes(".big").length) {
-    cy.fit(cy.elements(".on-route, .src, .dst"), 50);
-    keepReadable();
-  } else if (cy.nodes(".big").length) {
-    cy.fit(undefined, 20);
+  // On the large map: zoom to the route, with its people's names kept apart.
+  if (isBig()) {
+    if (!items.length) { showOverview(); return; }
+    frame(cy.nodes(".on-route, .src, .dst"), "routes");
   }
-}
-
-/* A long route zooms far out; enlarge its names, dots and lines to match. */
-function keepReadable() {
-  const k = 1 / cy.zoom();             // model units per screen pixel
-  if (k <= 1) return;
-  cy.nodes(".on-route, .src, .dst").style({
-    "font-size": 12 * k, "width": 16 * k, "height": 16 * k, "border-width": 2 * k, "text-margin-y": 3 * k,
-  });
-  cy.edges(".route").style({ "width": 4 * k, "font-size": 11 * k, "line-dash-pattern": [7 * k, 4 * k] });
 }
 
 /* Search mode: keep the matching people (and the start) bold, fade the rest. */
@@ -371,12 +660,20 @@ function highlightMatches(ids) {
   if (!cy) return;
   cy.batch(() => {
     cy.elements().removeStyle();
-    cy.elements().removeClass("faded route bfs dij alt on-route match");
+    cy.elements().removeClass("faded route bfs dij alt on-route match lab-up");
+    resetLabels();
     if (!ids.length) return;
     cy.elements().addClass("faded");
-    for (const id of ids) cy.getElementById(String(id)).removeClass("faded").addClass("match");
+    ids.forEach((id, i) => {                        // the API's ranking, shown on the graph
+      const n = cy.getElementById(String(id));
+      n.removeClass("faded").addClass("match").data("label", `${i + 1}. ${n.data("name")}`);
+    });
     cy.nodes(".src").removeClass("faded");
   });
+  if (isBig()) {
+    if (ids.length) frame(cy.nodes(".match, .src"), "matches");
+    else showOverview();
+  }
 }
 
 function renderStats(stats) {
@@ -552,7 +849,17 @@ function routeForFocus(focus) {
 
 function applyFocus(focus) {
   const r = state.routes;
-  if (!r || !r.reachable) { highlight([]); return; }
+  if (!r || !r.reachable) {
+    highlight([]);
+    if (r && isBig()) {
+      cy.batch(() => {
+        cy.elements().addClass("faded");
+        cy.nodes(".src, .dst").removeClass("faded");
+      });
+      frame(cy.nodes(".src, .dst"), "nopath");
+    }
+    return;
+  }
   currentFocus = focus;
   if (focus === "bfs" && r.same_route) focus = "both";
   let items;
@@ -609,6 +916,7 @@ async function runSearch() {
 
 function renderSearch(s) {
   const box = $("#search-results");
+  state.searchResults = s.results;
   state.searchMatchIds = s.results.map((m) => m.person.id);
   highlightMatches(state.searchMatchIds);
   if (!s.total) {
@@ -690,9 +998,11 @@ async function init() {
   $("#tab-search").addEventListener("click", () => switchTab("search"));
   $("#reset-view").addEventListener("click", () => {
     hideProfile();
+    if (!cy) return;
+    if (isBig()) { showOverview(); return; }       // the whole network, result still marked
     if (state.routes && !$("#panel-route").hidden) applyFocus("both");
     else highlight([]);
-    if (cy) cy.fit(undefined, 30);
+    cy.fit(undefined, 30);
   });
   document.querySelectorAll(".demo-btn").forEach((b) =>
     b.addEventListener("click", () => runDemoCase(Number(b.dataset.case))));

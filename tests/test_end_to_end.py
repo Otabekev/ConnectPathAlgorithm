@@ -13,6 +13,7 @@ combines them: every route edge exists in /api/graph with the same strength;
 a search result's cost equals the strongest route to that person; each
 profile's degree matches the edges in /api/graph.
 """
+import http.client
 import json
 import os
 import re
@@ -41,7 +42,7 @@ def free_port():
 class TestEndToEnd(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.tmp = tempfile.TemporaryDirectory()
+        cls.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # Windows may hold the stopped server's files a moment
         tmp = Path(cls.tmp.name)
         cls.db = tmp / "fresh.db"                    # does not exist yet
         cls.log_path = tmp / "server.log"
@@ -73,6 +74,10 @@ class TestEndToEnd(unittest.TestCase):
 
     @classmethod
     def _stop(cls):
+        conn = cls.__dict__.get("_conn")
+        if conn is not None:
+            conn.close()
+            cls._conn = None
         if cls.proc.poll() is None:
             cls.proc.terminate()
             try:
@@ -91,11 +96,17 @@ class TestEndToEnd(unittest.TestCase):
 
     # ---- HTTP helpers ------------------------------------------------------
     def get(self, path):
-        try:
-            with urllib.request.urlopen(self.base + path, timeout=10) as r:
-                return r.status, r.headers.get("content-type", ""), r.read().decode("utf-8")
-        except urllib.error.HTTPError as e:
-            return e.code, e.headers.get("content-type", ""), e.read().decode("utf-8")
+        # One kept-alive connection, reused like a browser does. (Opening a
+        # fresh connection for each of hundreds of requests sometimes lost a
+        # response body on Windows.)
+        conn = type(self).__dict__.get("_conn")
+        if conn is None:
+            host, port = self.base.split("//")[1].split(":")
+            conn = http.client.HTTPConnection(host, int(port), timeout=10)
+            type(self)._conn = conn
+        conn.request("GET", path)
+        r = conn.getresponse()
+        return r.status, r.getheader("content-type", ""), r.read().decode("utf-8")
 
     def get_json(self, path):
         status, ctype, body = self.get(path)
