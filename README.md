@@ -1,5 +1,26 @@
 # ConnectPath
 
+## Personal networks
+
+Open **Personal network** from the home page at `http://127.0.0.1:8000/`.
+Import custom people and relationship CSVs or a LinkedIn connections export,
+review the preview, then confirm. You can also add and edit people and known
+relationships manually. The personal graph uses the existing search, route
+comparison and map. It adds direct and indirect reachability and separate
+connected component counts.
+
+Personal data is stored locally in the ignored `private_network/network.db`.
+Keep the server bound to loopback and use only data you are authorized to
+process. Custom IDs identify people within a dataset label. Use a new label
+when importing an unrelated ID namespace. Profiles without a reliable shared
+ID or URL remain separate, including repeated LinkedIn rows without URLs.
+When relationship strength is absent, routing uses the documented default of
+5. The app stores provenance for each source label without saving the CSV.
+Clear personal data using the dashboard.
+
+See [DEMO_GUIDE.md](DEMO_GUIDE.md) for startup and synthetic examples, and
+[ALGORITHM_GUIDE.md](ALGORITHM_GUIDE.md) for the data flow and algorithms.
+
 **Find the best way to reach a professional through mutual contacts.**
 
 ConnectPath is a LinkedIn-inspired web app for an algorithms course. Pick a

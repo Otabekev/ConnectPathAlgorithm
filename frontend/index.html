@@ -6,7 +6,7 @@
   <title>ConnectPath</title>
   <meta name="description" content="Find the best introduction route to a professional through mutual contacts.">
   <!-- ?v= forces browsers to fetch fresh files after an update; bump it when CSS/JS change. -->
-  <link rel="stylesheet" href="/static/styles.css?v=0.14.2">
+  <link rel="stylesheet" href="/static/styles.css?v=0.15.0">
 </head>
 <body>
   <header class="topbar">
@@ -24,6 +24,7 @@
     <div class="topbar-right">
       <ul class="stats" id="stats" aria-label="Network size"></ul>
       <a class="top-link" href="/performance">Performance results &rarr;</a>
+      <a class="top-link" id="network-mode" href="/personal">Personal network &rarr;</a>
     </div>
   </header>
 
@@ -33,6 +34,57 @@
     <button type="button" class="demo-btn" data-case="2"><b>2</b>Shortest vs. strongest + alternatives</button>
     <button type="button" class="demo-btn" data-case="3"><b>3</b>Search "AI Engineer", incl. no-path</button>
   </nav>
+
+  <section class="card personal-panel" id="personal-panel" hidden aria-label="Personal network management">
+    <h2>Personal network</h2>
+    <p class="hint">Import only data you are authorized to use. Files are processed locally. A strength of 5 is used when the import supplies no strength.</p>
+    <div id="personal-controls">
+      <details open>
+        <summary>Import CSV</summary>
+        <form id="import-form" class="personal-grid">
+          <label>Format <select name="kind"><option value="custom">Custom CSV</option><option value="linkedin">LinkedIn connections</option></select></label>
+          <label>Dataset label <input name="dataset" value="classroom" maxlength="200" required></label>
+          <label>People or LinkedIn CSV <input type="file" name="people" accept=".csv,text/csv" required></label>
+          <label data-custom>Relationships CSV <input type="file" name="edges" accept=".csv,text/csv"></label>
+          <label data-custom>Starting person CSV ID <input name="owner_key" maxlength="200"></label>
+          <button type="submit" class="primary">Preview import</button>
+        </form>
+        <p class="hint" id="import-hint">Reuse a dataset label for repeat exports with the same person IDs. Pick a new label for unrelated IDs.</p>
+        <p><a href="/personal/api/templates/people">People template</a> · <a href="/personal/api/templates/connections">Relationships template</a></p>
+        <section id="import-preview" hidden aria-label="Import preview">
+          <div id="preview-report" aria-live="polite"></div>
+          <button id="confirm-import" type="button" class="primary">Confirm import</button>
+          <button id="cancel-import" type="button" class="secondary">Cancel</button>
+        </section>
+      </details>
+      <details>
+        <summary>People and account owner</summary>
+        <form id="profile-form" class="personal-grid">
+          <label>Profile <select name="id" id="profile-list"></select></label>
+          <label>Name <input name="name" maxlength="200" required></label>
+          <label>Company <input name="company" maxlength="200"></label>
+          <label>Position <input name="position" maxlength="200"></label>
+          <label>Profile URL <input name="profile_url" type="url" maxlength="2048"></label>
+          <button type="submit" class="primary">Save profile</button>
+          <button id="select-owner" type="button" class="secondary">Set as account owner</button>
+          <button id="delete-profile" type="button" class="ghost">Remove profile</button>
+        </form>
+        <p class="hint" id="owner-status"></p>
+      </details>
+      <details>
+        <summary>Known relationships</summary>
+        <form id="relationship-form" class="personal-grid">
+          <label>From <select name="source" required></select></label>
+          <label>To <select name="target" required></select></label>
+          <label>Strength <input name="strength" type="number" min="1" max="10" value="5" required></label>
+          <button type="submit" class="primary">Add relationship</button>
+        </form>
+        <div id="relationships" class="personal-relationships"></div>
+      </details>
+      <button id="clear-network" type="button" class="ghost">Clear personal network</button>
+    </div>
+    <p id="personal-status" role="status"></p>
+  </section>
 
   <main class="layout">
     <aside class="sidebar">
@@ -99,6 +151,7 @@
         <button type="button" id="reset-view" class="ghost">Reset view</button>
       </div>
       <div id="graph" class="graph"></div>
+      <p id="graph-empty" class="hint" hidden>Add a profile or import a CSV to see your network.</p>
       <div id="map-labels" class="map-labels" aria-hidden="true" hidden></div>
       <p class="graph-caption">Rings = BFS distance from the start profile &middot; thicker line = stronger relationship &middot; hover or click a person for details &middot; all profiles are fictional</p>
       <div id="profile-card" class="profile-card" hidden></div>
@@ -114,7 +167,8 @@
   <!-- Cytoscape.js 3.30.4 (MIT, see vendor/cytoscape.LICENSE.txt), served from the project so
        the demo works without internet. The CDN is only a backup if the local file is missing. -->
   <script src="/static/vendor/cytoscape.min.js?v=3.30.4"></script>
-  <script>window.cytoscape || document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/cytoscape/3.30.4/cytoscape.min.js"><\/script>')</script>
-  <script src="/static/app.js?v=0.14.2"></script>
+  <script>if (location.pathname === "/" && !window.cytoscape) document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/cytoscape/3.30.4/cytoscape.min.js"><\/script>')</script>
+  <script src="/static/app.js?v=0.15.0"></script>
+  <script src="/static/personal.js?v=0.15.0"></script>
 </body>
 </html>

@@ -9,6 +9,7 @@
 "use strict";
 
 const $ = (sel) => document.querySelector(sel);
+const personalMode = location.pathname === "/personal";
 
 const state = {
   source: null,        // {id, name, ...}
@@ -26,8 +27,8 @@ function esc(text) {
     { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
-async function api(path) {
-  const res = await fetch(path);
+async function api(path, options) {
+  const res = await fetch(personalMode ? `/personal${path}` : path, options);
   if (!res.ok) {
     let detail = res.statusText;
     try {
@@ -49,7 +50,7 @@ function toast(message) {
 }
 
 function role(p) {
-  if (!p.title && !p.company) return "Your profile";
+  if (!p.title && !p.company) return personalMode ? "No company or position supplied" : "Your profile";
   return [p.title, p.company].filter(Boolean).join(" · ");
 }
 
@@ -99,7 +100,7 @@ function createPicker(input, list, { onSelect, onType, onEnter, restore }) {
   function render() {
     list.innerHTML = items.map((p, i) => `
       <li role="option" data-index="${i}" aria-selected="${i === active}">
-        <span>${esc(p.name)}</span><small>${esc(role(p))}</small>
+        <span>${esc(p.name)}</span><small>${esc(role(p))}${personalMode ? ` · #${p.id}` : ""}</small>
       </li>`).join("");
     list.hidden = items.length === 0;
     const current = list.querySelector('[aria-selected="true"]');
@@ -154,7 +155,13 @@ function createPicker(input, list, { onSelect, onType, onEnter, restore }) {
 
   return {
     get: () => selected,
-    set(person) { selected = person; input.value = person ? person.name : ""; },
+    set(person) {
+      selected = person;
+      input.value = person ? person.name : "";
+      requestNo++;
+      clearTimeout(timer);
+      close();
+    },
     text: () => input.value.trim(),
   };
 }
@@ -327,7 +334,10 @@ function isBig() { return !!cy && cy.nodes(".big").length > 0; }
 function setCaption(type) {
   state.view = type;
   requestAnimationFrame(placeMapLabels);
-  $(".graph-caption").textContent = CAPTIONS[type === "overview" && !isBig() ? "rings" : type];
+  const caption = CAPTIONS[type === "overview" && !isBig() ? "rings" : type];
+  $(".graph-caption").textContent = personalMode
+    ? caption.replace(" · all profiles are fictional", " · personal network")
+    : caption;
 }
 
 let basePos = {};             // each person's place on the map
@@ -513,13 +523,14 @@ function ringOf(node, maxHops) {
 }
 
 async function loadGraph(sourceId) {
-  const data = await api(`/api/graph?source=${sourceId}`);
+  const data = await api(sourceId == null ? "/api/graph" : `/api/graph?source=${sourceId}`);
   renderStats(data.stats);
   state.graphSourceId = sourceId;
   if (typeof cytoscape === "undefined") {
     $("#graph-fallback").hidden = false;
     return data;
   }
+  $("#graph-empty").hidden = data.nodes.length > 0;
   let maxHops = 0;
   for (const n of data.nodes) if (n.hops !== null && n.hops > maxHops) maxHops = n.hops;
 
@@ -680,7 +691,10 @@ function renderStats(stats) {
   $("#stats").innerHTML = `
     <li><b>${stats.people}</b> people</li>
     <li><b>${stats.connections}</b> connections</li>
-    <li><b>${stats.companies}</b> companies</li>`;
+    <li><b>${stats.companies}</b> companies</li>
+    ${personalMode ? `<li><b>${stats.direct}</b> direct</li>
+      <li><b>${stats.indirect}</b> reachable indirectly</li>
+      <li><b>${stats.components}</b> components</li>` : ""}`;
 }
 
 /* ---------------------------------------------------------- profile card */
@@ -1009,13 +1023,21 @@ async function init() {
 
   try {
     const first = await api("/api/graph");
-    const defaultId = first.stats.default_source_id || (first.nodes[0] && first.nodes[0].id);
+    const defaultId = first.stats.default_source_id ?? (personalMode ? null : first.nodes[0]?.id);
     const me = first.nodes.find((n) => n.id === defaultId);
     if (me) await setSource(me, { rerun: false });
+    else if (personalMode) await loadGraph(null);
     else renderStats(first.stats);
   } catch (err) {
     toast(`Could not reach the server: ${err.message}`);
   }
 }
 
-init();
+if (personalMode) {
+  document.body.classList.add("personal-mode");
+  $(".demo-strip").hidden = true;
+  $("#network-mode").href = "/";
+  $("#network-mode").textContent = "Demo network";
+  $(".graph-caption").textContent = "Rings show BFS distance from the start profile. Lines show known relationships.";
+}
+const networkReady = init();

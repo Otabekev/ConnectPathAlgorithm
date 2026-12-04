@@ -26,6 +26,28 @@ from engine.paths import make_route
 from engine.stack import Stack
 
 
+def connected_components(graph):
+    """Partition an undirected graph, including vertices with no edges."""
+    visited = set()
+    components = []
+    for start in graph.people:
+        if start in visited:
+            continue
+        component = []
+        stack = Stack()
+        stack.push(start)
+        visited.add(start)
+        while not stack.is_empty():
+            person = stack.pop()
+            component.append(person)
+            for neighbor in graph.neighbors(person):
+                if neighbor not in visited:
+                    visited.add(neighbor)
+                    stack.push(neighbor)
+        components.append(component)
+    return components
+
+
 def dfs_routes(graph, source, target, max_hops=4, max_routes=50):
     """Simple routes from source to target with at most max_hops connections,
     in DFS discovery order, stopping after max_routes routes."""

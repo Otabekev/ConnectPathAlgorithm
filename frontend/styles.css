@@ -24,6 +24,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html, body { margin: 0; }
 body {
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -294,6 +295,38 @@ details.dfs[open] summary { margin-bottom: 8px; }
 }
 .top-nav a:hover, .top-link:hover { border-color: var(--text); }
 .topbar-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+.personal-mode { height: auto; overflow: auto; }
+.personal-mode .graph-panel .graph { min-height: 62vh; }
+.personal-panel { margin: 0 16px 16px; }
+.personal-panel h2 { font-size: 1.15rem; }
+.personal-panel details { border-top: 1px solid var(--border); margin-top: 10px; padding-top: 10px; }
+.personal-panel summary { cursor: pointer; font-weight: 650; }
+.personal-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  align-items: end; gap: 10px; margin: 10px 0;
+}
+.personal-grid label, .personal-edge label { font-size: .86rem; font-weight: 650; }
+.personal-grid input, .personal-grid select {
+  display: block; width: 100%; min-height: 37px; padding: 6px 8px;
+  border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface);
+  font: inherit; font-weight: normal;
+}
+.personal-grid button { width: auto; margin: 0; min-height: 37px; }
+.personal-panel #clear-network { margin-top: 14px; }
+#personal-status:empty { display: none; }
+#import-preview { background: var(--surface-2); padding: 12px; border-radius: 8px; }
+#preview-report { max-height: 280px; overflow: auto; }
+#confirm-import { width: auto; }
+.personal-relationships { max-height: 300px; overflow: auto; }
+.personal-edge {
+  display: flex; flex-wrap: wrap; gap: 10px; align-items: end;
+  border-top: 1px solid var(--border); padding: 8px 0;
+}
+.personal-edge > span { flex: 1 1 200px; overflow-wrap: anywhere; }
+.personal-edge small { display: block; color: var(--muted); }
+.personal-edge input { display: block; width: 80px; }
+#graph-empty { padding: 0 12px; }
 .h1-sub { font-weight: 500; color: var(--muted); }
 code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: .86em;
        background: #f1f5f9; padding: 1px 5px; border-radius: 4px; }
