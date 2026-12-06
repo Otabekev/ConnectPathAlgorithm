@@ -93,10 +93,12 @@ def create_app(network: NetworkService | None = None, results_path: Path | None 
             if request.state.account:
                 account_id = request.state.account["id"]
                 request.state.personal = app.state.accounts.store(account_id)
-                if request.method == "GET" and request.url.path.startswith((
+                if request.url.path.startswith((
                     "/personal/api/graph", "/personal/api/people", "/personal/api/manage",
-                    "/personal/api/contributors", "/personal/api/routes", "/personal/api/search",
-                )):
+                    "/personal/api/routes", "/personal/api/search",
+                    "/personal/api/revision", "/personal/api/membership", "/personal/api/profiles",
+                    "/personal/api/import", "/personal/api/relationships", "/personal/api/manual-contributors",
+                )) or request.url.path == "/personal/api/contributors":
                     await run_in_threadpool(sync, app.state.accounts, account_id)
             response = await call_next(request)
             response.headers["Cache-Control"] = "no-store"

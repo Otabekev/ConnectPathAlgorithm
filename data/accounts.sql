@@ -25,5 +25,22 @@ CREATE TABLE IF NOT EXISTS fork_requests (
     status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','declined')),
     CHECK (requester <> recipient)
 );
-CREATE UNIQUE INDEX IF NOT EXISTS active_fork ON fork_requests(requester, recipient)
-    WHERE status IN ('pending','approved');
+CREATE TABLE IF NOT EXISTS fork_revocations (
+    request_id INTEGER PRIMARY KEY REFERENCES fork_requests(id),
+    revoked_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TRIGGER IF NOT EXISTS one_active_fork_request
+BEFORE INSERT ON fork_requests
+WHEN NEW.status IN ('pending','approved') AND EXISTS (
+    SELECT 1 FROM fork_requests f LEFT JOIN fork_revocations r ON r.request_id=f.id
+    WHERE f.requester=NEW.requester AND f.recipient=NEW.recipient
+    AND f.status IN ('pending','approved') AND r.request_id IS NULL
+)
+BEGIN
+    SELECT RAISE(ABORT, 'A pending or approved fork already exists');
+END;
+CREATE INDEX IF NOT EXISTS fork_request_parties ON fork_requests(requester, recipient, status);
+DROP INDEX IF EXISTS active_fork;
+CREATE TABLE IF NOT EXISTS fork_removals (
+    request_id INTEGER PRIMARY KEY REFERENCES fork_revocations(request_id)
+);

@@ -1,5 +1,5 @@
 /* Cytoscape presentation. Hop levels and route results come from the existing API. */
-const categories = [
+const demoCategories = [
   ["AI and Machine Learning", "#8762be", /\b(ai|ml|llm|machine learning|artificial intelligence|deep learning|data scien)/i],
   ["Cybersecurity", "#b25170", /cyber|infosec|information security|security engineer/i],
   ["Hardware and Electronics", "#b76736", /hardware|electronic|embedded|semiconductor|firmware|electrical/i],
@@ -7,6 +7,27 @@ const categories = [
   ["Software Engineering", "#326fa9", /software|developer|programmer|frontend|backend|full.stack|devops|platform engineer|data engineer/i],
   ["Education and Research", "#268173", /teacher|education|professor|lecturer|research|student/i],
   ["Business and Management", "#90701c", /manager|director|business|sales|marketing|consultant|founder|recruit|executive/i],
+  ["Other", "#657c95"],
+  ["Unknown", "#8390a0"],
+];
+
+// First match wins. Specific professions come before broad titles such as
+// engineer, researcher, manager, and director.
+const personalCategories = [
+  ["Human Resources and Recruitment", "#a9577e", /\b(?:hr(?:bp|is)?|human resources?|people (?:operations|ops|partner)|talent (?:acquisition|partner|manager|sourcer)|recruit(?:er|ers|ing|ment)|personnel officer|payroll specialist)\b/i],
+  ["Cybersecurity", "#b25170", /\b(?:cyber(?:security| security| defense)?|infosec|information security|security (?:engineer|analyst|architect|specialist|consultant)|penetration test(?:er|ing)|security operations|soc analyst|application security|cloud security)\b/i],
+  ["Hardware and Electronics", "#b76736", /\b(?:hardware|electronics?|embedded|semiconductors?|firmware|electrical|fpga|vlsi|microelectronics|pcb)\b/i],
+  ["Healthcare and Medicine", "#b94b53", /\b(?:healthcare|health care|physician|medical (?:doctor|assistant|technologist|officer|director|scientist)|doctor|surgeon|dentist|dental hygienist|nurses?|nursing|pharmac(?:ist|y technician)|paramedic|clinical (?:research|specialist|psychologist|director|nurse)|physiotherapist|physical therapist|occupational therapist|radiolog(?:ist|y)|anesthesiologist|epidemiologist)\b/i],
+  ["Finance and Accounting", "#407b41", /\b(?:finance|financial (?:analyst|advisor|controller|planner|accountant|reporting|director|manager|data analyst)|accounting|accountant|bookkeeper|auditor|cpa|actuar(?:y|ial)|treasury|tax (?:advisor|consultant|accountant|analyst)|investment (?:banker|analyst|advisor|manager)|credit analyst|loan officer)\b/i],
+  ["Marketing and Sales", "#a76518", /\b(?:marketing|sales|business development|account executive|account manager|demand generation|growth marketer|brand (?:manager|strategist)|seo|sem specialist|public relations|advertising|merchandising|social media (?:manager|specialist)|customer success)\b/i],
+  ["AI and Machine Learning", "#8762be", /\b(?:ai|ml|llms?|mlops|machine learning|artificial intelligence|deep learning|computer vision|natural language processing|nlp|generative ai)\b/i],
+  ["Data Science and Analytics", "#007d88", /\b(?:data scien(?:ce|tist)|data (?:analyst|analytics|engineer|engineering|architect|modeller|modeler|visualization)|analytics(?: engineer| manager| consultant)?|business intelligence|bi (?:analyst|developer|engineer)|statistician|biostatistician|quantitative analyst|reporting analyst|insights analyst|etl developer|data warehouse)\b/i],
+  ["Cloud and IT Infrastructure", "#4f70ad", /\b(?:cloud (?:engineer|architect|solutions? architect|administrator|operations|consultant|specialist|developer|infrastructure|platform)|devops|site reliability|sre|sysadmin|systems? (?:administrator|administration)|network (?:engineer|administrator|architect|technician)|infrastructure (?:engineer|architect|specialist|manager)|it (?:support|infrastructure|operations|administrator|technician|manager|director)|help ?desk|kubernetes|cloudops)\b/i],
+  ["Engineering and Manufacturing", "#8e673f", /\b(?:(?:mechanical|civil|structural|chemical|industrial|manufacturing|aerospace|automotive|mechatronics|production|process|materials|controls) (?:design |maintenance )?(?:engineer(?:ing)?|designer|technician|manager)|manufacturing|machinist|cnc (?:operator|machinist)|plant manager|industrial designer)\b/i],
+  ["Software Engineering", "#326fa9", /\b(?:software|developer|programmer|front ?end|back ?end|full stack|platform engineer)\b/i],
+  ["Design", "#b25b9d", /\b(?:design(?:er|ers|ing)?|ux|ui|user experience|user interface)\b/i],
+  ["Education and Research", "#268173", /\b(?:teacher|teaching|education|educator|professor|lecturer|research(?:er| assistant)?|student|instructor)\b/i],
+  ["Business and Management", "#90701c", /\b(?:manager|director|business|consultant|founder|executive|administrator|operations lead)\b/i],
   ["Other", "#657c95"],
   ["Unknown", "#8390a0"],
 ];
@@ -48,7 +69,7 @@ let profilesById = new Map(), datesById = new Map();
 let hubMap = null, expandedNeighborhood = false;
 
 const hubColors = ["#63a8f5", "#38cdbd", "#b883f3", "#f57992", "#f1be3b", "#7ed495", "#ee984e"];
-const expandedGroups = new Set();
+const hubExpansion = new Map();
 let clusterHalos = [];
 
 function connectionOwners(evidence, byOrigin, eligible = null) {
@@ -115,7 +136,8 @@ function buildHubMap(data, evidence, legacyOwner = null, forkHubs = []) {
     if (!groups.has(anchor)) groups.set(anchor, []);
     groups.get(anchor).push(id);
   }
-  return { center, direct, hubs, hubSet, group, groups, contacts, byOrigin, connectorNodes, connectorEdges };
+  return { center, direct, hubs, hubSet, group, groups, contacts, byOrigin, connectorNodes, connectorEdges,
+    forkHubs: new Set(forkHubs) };
 }
 
 const clusterPreview = 20;
@@ -127,6 +149,20 @@ function positionHubs(spacing) {
   if (center != null) positions.set(center, { x: 0, y: 0 });
   const clusters = [...hubs];
   const centerMembers = groups.get(center) ?? [];
+  const expandedRings = new Map();
+  const contactGap = spacing * .8;
+  for (const id of hubMap.forkHubs) {
+    if (hubExpansion.get(id) !== true || id === center) continue;
+    const members = groups.get(id) ?? [];
+    const rings = [];
+    let offset = 0;
+    for (let radius = spacing * 1.25; offset < members.length; radius += contactGap) {
+      const count = Math.min(members.length - offset, Math.floor(2 * Math.PI * radius / contactGap));
+      rings.push({ radius, members: members.slice(offset, offset + count) });
+      offset += count;
+    }
+    if (rings.length) expandedRings.set(id, rings);
+  }
   function ringSize(ring, central) {
     const radius = (central ? 1.07 : 1.54) + ring * .67;
     return { radius: radius * spacing, capacity: central ? Math.floor(2 * Math.PI * radius / .64) : 20 + 5 * ring };
@@ -177,10 +213,25 @@ function positionHubs(spacing) {
     (maxRadius * 2 + spacing * .66) / (2 * Math.sin(Math.PI / Math.max(2, clusters.length))));
   clusters.forEach(({ id, color }, i) => {
     const angle = i * Math.PI * 2 / clusters.length - Math.PI / 2 - Math.PI / clusters.length;
-    const x = Math.cos(angle) * orbit, y = Math.sin(angle) * orbit;
+    const rings = expandedRings.get(id);
+    const radius = rings ? rings.at(-1).radius + contactGap * .6 : groupRadius(id);
+    // Keep the owner and other hubs in place. A growing fork can move outward
+    // along its existing ray so its contacts have room beside the other hubs.
+    const distance = rings ? orbit + Math.max(0, radius - groupRadius(id)) /
+      Math.sin(Math.PI / Math.max(2, clusters.length)) : orbit;
+    const x = Math.cos(angle) * distance, y = Math.sin(angle) * distance;
     if (id != null) positions.set(id, { x, y });
-    placeMembers(id, x, y);
-    if (id != null && groups.get(id)?.length) clusterHalos.push({ x, y, radius: groupRadius(id), color, id });
+    if (rings) {
+      rings.forEach(({ radius: ringRadius, members }, ring) => {
+        members.forEach((member, index) => {
+          const phase = ring * 2.39996 + 2 * Math.PI * index / members.length;
+          positions.set(member, { x: x + ringRadius * Math.cos(phase), y: y + ringRadius * Math.sin(phase) });
+        });
+      });
+    } else {
+      placeMembers(id, x, y);
+    }
+    if (id != null && groups.get(id)?.length) clusterHalos.push({ x, y, radius, color, id });
   });
   if (center != null && groups.has(null)) {
     const other = groups.get(null);
@@ -196,7 +247,7 @@ function positionHubs(spacing) {
 
 function drawClusterHalos() {
   const layer = $("#cluster-halos");
-  if (!cy || !hubMap || $("#graph-layout").value !== "hub") {
+  if (!cy || !hubMap || graphLayout() !== "hub") {
     layer.replaceChildren();
     return;
   }
@@ -215,50 +266,94 @@ function drawClusterHalos() {
   });
 }
 
-function toggleCluster(id) {
-  if (expandedGroups.has(id)) expandedGroups.delete(id);
-  else expandedGroups.add(id);
-  applyOverview();
-  renderHubControls();
-  fitGraph();
+function hubContacts(id) {
+  return id === null ? (hubMap.groups.get(null) ?? []) : (hubMap.contacts.get(id) ?? []);
+}
+
+function setHubExpanded(id, expanded) {
+  const changed = (hubExpansion.get(id) === true) !== expanded;
+  hubExpansion.set(id, expanded);
+  const fork = hubMap.forkHubs.has(id);
+  if (fork && changed) positionHubs(hubSpacing());
+  if (selected === id && id !== null) inspectNode(id);
+  else applyOverview();
+  if (fork && expanded) {
+    const members = new Set(hubContacts(id));
+    fitVisibleNodes(cy.nodes().filter((node) => Number(node.id()) === id || members.has(Number(node.id()))));
+  } else {
+    fitGraph();
+  }
+}
+
+function refreshHubButtons() {
+  if (!cy || !hubMap) return;
+  const buttons = Array.from($("#hub-clusters").children);
+  const profileButton = $("#profile-card [data-act='hub']");
+  if (profileButton) buttons.push(profileButton);
+  const full = $("#full-graph").checked;
+  for (const button of buttons) {
+    const id = button.value === "" ? null : Number(button.value);
+    const contacts = hubContacts(id);
+    const total = id === null ? contacts.length : contacts.size;
+    let visible = 0;
+    for (const contact of contacts) {
+      const node = cy.getElementById(String(contact));
+      if (node.length && !node.is(".filtered, .overview-hidden")) visible++;
+    }
+    const expanded = full || hubExpansion.get(id) === true;
+    const label = id === null ? "Other contacts" : profilesById.get(id)?.name ?? "Network hub";
+    const action = full ? "Showing all" : expanded ? "Collapse" : "Expand";
+    button.setAttribute("aria-expanded", String(expanded));
+    button.textContent = `${action} ${label} · ${visible} of ${total} contacts visible`;
+    button.disabled = full || !total;
+  }
+}
+
+function configureHubButton(button, id) {
+  button.value = id ?? "";
+  button.onclick = () => setHubExpanded(id, hubExpansion.get(id) !== true);
 }
 
 function renderHubControls() {
   const toolbar = $("#hub-clusters");
   toolbar.replaceChildren();
-  toolbar.hidden = !hubMap || $("#graph-layout").value !== "hub";
+  toolbar.hidden = !hubMap || graphLayout() !== "hub";
   if (toolbar.hidden) return;
   const controls = [...hubMap.hubs];
   if (hubMap.center !== null && hubMap.groups.has(null)) controls.push({ id: null, color: "#8b9eb6" });
   for (const { id, color } of controls) {
-    const count = hubMap.groups.get(id)?.length ?? 0;
     const button = document.createElement("button");
     button.type = "button";
     button.className = "ghost";
     button.style.setProperty("--hub-color", color);
-    button.setAttribute("aria-pressed", String(expandedGroups.has(id)));
-    button.textContent = id === null ? "Other contacts" : profilesById.get(id)?.name ?? "Network hub";
-    const preview = id === null ? 0 : clusterPreview;
-    const hidden = $("#full-graph").checked || expandedGroups.has(id) ? 0 : Math.max(0, count - preview);
-    button.textContent += hidden ? " · " + hidden + " hidden +" : " · " + count + (expandedGroups.has(id) ? " −" : "");
-    button.disabled = $("#full-graph").checked || count <= preview;
-    button.onclick = () => toggleCluster(id);
+    configureHubButton(button, id);
     toolbar.append(button);
   }
+  refreshHubButtons();
 }
 
 function applyOverview() {
   if (!cy || !hubMap) return;
-  const full = $("#full-graph").checked || $("#graph-layout").value !== "hub";
-  const { center, direct, hubs, groups, group, connectorNodes, connectorEdges } = hubMap;
+  const full = $("#full-graph").checked || graphLayout() !== "hub";
+  const { center, direct, hubs, groups, group, contacts, connectorNodes, connectorEdges } = hubMap;
   const anchors = new Set(hubs.map(({ id }) => id));
   const defaultVisible = new Set([center, ...direct, ...anchors, ...connectorNodes]);
   for (const [anchor, members] of groups) {
-    const limit = expandedGroups.has(anchor) ? members.length : anchor === null ? 0 : clusterPreview;
-    for (const id of members.slice(0, limit)) defaultVisible.add(id);
+    if (anchor !== null && (!hubExpansion.has(anchor) ||
+        (hubMap.forkHubs.has(anchor) && hubExpansion.get(anchor) === false))) {
+      for (const id of members.slice(0, clusterPreview)) defaultVisible.add(id);
+    }
+  }
+  const expandedForkContacts = new Set();
+  for (const [anchor, expanded] of hubExpansion) {
+    if (!expanded) continue;
+    for (const id of hubContacts(anchor)) {
+      defaultVisible.add(id);
+      if (hubMap.forkHubs.has(anchor)) expandedForkContacts.add(id);
+    }
   }
   let neighborhood = cy.collection();
-  if (selected !== null) {
+  if (selected !== null && (!anchors.has(selected) || expandedNeighborhood)) {
     neighborhood = cy.getElementById(String(selected)).closedNeighborhood();
     if (expandedNeighborhood) neighborhood = neighborhood.union(neighborhood.nodes().closedNeighborhood());
   }
@@ -266,6 +361,7 @@ function applyOverview() {
   cy.batch(() => {
     nodes.forEach((n) => {
       const id = Number(n.id());
+      n.toggleClass("expanded-fork-contact", expandedForkContacts.has(id));
       n.toggleClass("overview-hidden", !full && !defaultVisible.has(id) &&
         !n.is(".dst, .on-route, .match") && !neighborhood.contains(n));
     });
@@ -273,10 +369,12 @@ function applyOverview() {
       const a = Number(e.source().id()), b = Number(e.target().id());
       const anchorLink = (a === center && (anchors.has(b) || group.get(b) === center)) ||
         (b === center && (anchors.has(a) || group.get(a) === center));
-      const memberLink = (anchors.has(a) && group.get(b) === a) || (anchors.has(b) && group.get(a) === b);
+      const memberLink = (anchors.has(a) && group.get(b) === a) || (anchors.has(b) && group.get(a) === b) ||
+        (hubExpansion.get(a) === true && contacts.get(a)?.has(b)) ||
+        (hubExpansion.get(b) === true && contacts.get(b)?.has(a));
       const hiddenEndpoint = e.source().hasClass("overview-hidden") || e.target().hasClass("overview-hidden");
       const focused = neighborhood.contains(e) || e.hasClass("route") || connectorEdges.has(e.id()) ||
-        (expandedGroups.has(null) && (group.get(a) === null || group.get(b) === null));
+        (hubExpansion.get(null) === true && (group.get(a) === null || group.get(b) === null));
       e.toggleClass("overview-hidden", !full && (hiddenEndpoint || !(anchorLink || memberLink || focused)));
     });
   });
@@ -293,11 +391,15 @@ function updateVisibilityCounter() {
   const hiddenEdges = cy.edges(".overview-hidden").not(".filtered").length;
   $("#overview-status").textContent = `${visible} of ${nodes.length} profiles rendered · ${collapsed} collapsed · ${filtered} filtered` +
     (hiddenEdges ? ` · ${hiddenEdges} relationships hidden by overview` : "");
+  refreshHubButtons();
 }
 
 function categoryOf(title) {
-  if (!title?.trim()) return categories.length - 1;
-  const index = categories.findIndex(([, , pattern]) => pattern?.test(title));
+  const value = personalMode ? title?.normalize("NFKC").replace(/[-\u2010-\u2015_/]+/g, " ").replace(/\s+/g, " ").trim() : title;
+  if (!value?.trim() || (personalMode && /^(?:n\/?a|n a|not (?:available|provided|specified|applicable)|unknown|none|null|[.\u2026]+)$/i.test(value))) {
+    return categories.length - 1;
+  }
+  const index = categories.findIndex(([, , pattern]) => pattern?.test(value));
   return index < 0 ? categories.length - 2 : index;
 }
 
@@ -322,9 +424,17 @@ function professionalGroupCenters(groups, spacing, aspect) {
   return centers;
 }
 
+function graphLayout() {
+  return personalMode ? "hub" : $("#graph-layout").value;
+}
+
+function hubSpacing() {
+  return Math.min(64, 36 + Math.sqrt(graphData.nodes.length) * .9);
+}
+
 function positionGraph() {
   if (!cy || !graphData.nodes.length) return;
-  const mode = $("#graph-layout").value;
+  const mode = graphLayout();
   renderHubControls();
   cy.elements().toggleClass("radial", mode === "hub");
   cy.nodes().toggleClass("professional-group", mode === "groups");
@@ -332,7 +442,7 @@ function positionGraph() {
   if (mode === "groups") cy.edges().forEach((edge) => {
     edge.toggleClass("group-bridge", edge.source().data("category") !== edge.target().data("category"));
   });
-  const spacing = Math.min(64, 36 + Math.sqrt(graphData.nodes.length) * .9);
+  const spacing = hubSpacing();
   if (hubMap && mode === "hub") {
     positionHubs(spacing);
     applyOverview();
@@ -398,8 +508,11 @@ function positionGraph() {
 }
 
 function fitGraph() {
-  if (!cy) return;
-  const nodes = cy.nodes().not(".filtered, .overview-hidden");
+  if (cy) fitVisibleNodes(cy.nodes());
+}
+
+function fitVisibleNodes(collection) {
+  const nodes = collection.not(".filtered, .overview-hidden");
   if (nodes.length) cy.fit(nodes, 38);
   if (cy.zoom() > 1.65) cy.zoom({ level: 1.65, renderedPosition: { x: cy.width() / 2, y: cy.height() / 2 } });
   scheduleLabels();
@@ -432,8 +545,8 @@ function scheduleLabels() {
       candidates.filter(".inspected, .on-route, .dst, .hovered").not(".src").forEach((n) => place(n, true));
       candidates.filter(".radial.hub").forEach((n) => { if (!visible.has(n.id())) place(n, true); });
       if (cy.zoom() >= 1) candidates.filter(".nearby").forEach((n) => { if (!visible.has(n.id())) place(n, false); });
-      candidates.filter(".match").forEach((n) => { if (!visible.has(n.id())) place(n, false); });
-      if (cy.zoom() >= (hubMap && $("#graph-layout").value === "hub" ? 1.42 : candidates.length > 150 ? 1.05 : .85)) {
+      candidates.filter(".match, .expanded-fork-contact").forEach((n) => { if (!visible.has(n.id())) place(n, false); });
+      if (cy.zoom() >= (hubMap && graphLayout() === "hub" ? 1.42 : candidates.length > 150 ? 1.05 : .85)) {
         candidates.forEach((n) => {
           if (!n.hasClass("faded") && !visible.has(n.id()) && visible.size < 100) place(n, false);
         });
@@ -445,6 +558,9 @@ function scheduleLabels() {
       if (n.is(".radial.hub, .radial.src")) {
         const center = n.hasClass("src");
         const size = Math.max(center ? 52 : n.data("hubSize"), (center ? 26 : 15) / cy.zoom());
+        n.style({ width: size, height: size });
+      } else if (n.hasClass("expanded-fork-contact")) {
+        const size = Math.max(n.hasClass("peripheral") ? 9 : 12, 5 / cy.zoom());
         n.style({ width: size, height: size });
       } else {
         n.removeStyle("width height");
@@ -573,6 +689,9 @@ async function loadGraph(sourceId, initial) {
   graphData = data;
   hubMap = personalMode ? buildHubMap(data, details?.evidence ?? [],
     $("#recover-legacy").checked ? details?.owner_id : null, details?.fork_hubs) : null;
+  for (const id of hubExpansion.keys()) {
+    if (!(id === null ? hubMap?.groups.has(null) : hubMap?.hubSet.has(id))) hubExpansion.delete(id);
+  }
   const groupColors = new Map(hubMap?.hubs.map(({ id, color }) => [id, color]));
   const hubs = new Set(hubMap?.hubs.map((hub) => hub.id));
   profilesById = new Map((details?.profiles || []).map((p) => [p.id, p]));
@@ -644,7 +763,7 @@ async function loadGraph(sourceId, initial) {
       minZoom: .025, maxZoom: 3, pixelRatio: data.nodes.length >= 400 ? 1 : "auto",
       hideEdgesOnViewport: data.edges.length > 1000 });
     cy.on("viewport position", scheduleLabels);
-    cy.on("tap", "node", (e) => showProfile(Number(e.target.id())));
+    cy.on("tap", "node", (e) => showProfile(Number(e.target.id()), { expandFork: true }));
     cy.on("tap", (e) => { if (e.target === cy) { hideProfile(); highlight([]); } });
     cy.on("mouseover", "node", (e) => {
       hovered?.removeClass("hovered");
@@ -736,8 +855,9 @@ function inspectNode(id) {
   cy.batch(() => {
     cy.elements().addClass("faded");
     const neighborhood = node.closedNeighborhood();
+    const expandingFork = hubMap?.forkHubs.has(id) && hubExpansion.get(id) === true;
     const incident = (expandedNeighborhood ? neighborhood.nodes().connectedEdges() :
-      node.connectedEdges()).not(".filtered, .overview-hidden");
+      node.connectedEdges()).not(expandingFork ? ".overview-hidden" : ".filtered, .overview-hidden");
     incident.removeClass("faded").addClass("incident");
     incident.connectedNodes().removeClass("faded").addClass("nearby");
     node.removeClass("faded").addClass("inspected");
@@ -754,14 +874,16 @@ function setupGraphControls() {
       localStorage.setItem("connectpath.recoverDirectImports", recovery.checked ? "1" : "0");
       loadGraph(state.source?.id).catch((err) => toast(err.message));
     };
+  } else {
+    $("#graph-layout").onchange = positionGraph;
   }
   const category = $("#category-filter");
   categories.forEach(([name], i) => category.add(new Option(name, i)));
-  $("#graph-layout").onchange = positionGraph;
   $("#fit-graph").onclick = fitGraph;
   $("#reset-view").onclick = () => {
     $("#full-graph").checked = false;
-    expandedGroups.clear();
+    hubExpansion.clear();
+    if (hubMap?.forkHubs.size && graphData?.nodes.length) positionHubs(hubSpacing());
     hideProfile(); highlight([]); resetGraphFilters(); renderHubControls(); fitGraph();
   };
   $("#full-graph").onchange = () => {

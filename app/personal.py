@@ -1,5 +1,6 @@
 """Local personal-network persistence and transactional import merging."""
 from contextlib import contextmanager
+from hashlib import sha256
 from pathlib import Path
 import sqlite3
 import unicodedata
@@ -152,15 +153,18 @@ def add_evidence(conn, a, b, origin, date=None, contributor=None):
 def merge_import(conn, kind, dataset, people_csv, edges_csv, owner_key, owner_id):
     """Stage a merge on this transaction. The caller decides whether to commit."""
     parsed = parse_import(kind, people_csv, edges_csv)
-    return merge_records(conn, kind, dataset, parsed, owner_key, owner_id)
+    digest = sha256(people_csv.encode()).hexdigest() if kind == "linkedin" else None
+    return merge_records(conn, kind, dataset, parsed, owner_key, owner_id, file_digest=digest)
 
 
-def merge_records(conn, kind, dataset, parsed, owner_key, owner_id, *, origin=None):
+def merge_records(conn, kind, dataset, parsed, owner_key, owner_id, *, fork_id=None, file_digest=None):
     people, edges, missing, errors = parsed
-    origin = origin or f"{kind}:{dataset}"
+    origin = f"fork:{fork_id}" if fork_id is not None else f"{kind}:{dataset}"
     linkedin = kind == "linkedin"
     if linkedin and owner_id is not None:
         require_person(conn, owner_id)
+        if fork_id is None:
+            initialize_linkedin_provenance(conn)
     resolved, dates = {}, {}
     duplicates, duplicate_edges, conflicts = [], 0, []
     for profile in people:
@@ -172,7 +176,13 @@ def merge_records(conn, kind, dataset, parsed, owner_key, owner_id, *, origin=No
         if external and by_url and external[0] != by_url[0]:
             errors.append(f"People row {profile['row']}: dataset ID and URL identify different profiles")
             continue
-        match = external or by_url
+        replay = None
+        if file_digest and owner_id is not None and not url:
+            replay = conn.execute(
+                "SELECT person_id FROM linkedin_import_rows WHERE owner_id=? AND file_digest=? AND row_key=?",
+                (owner_id, file_digest, key),
+            ).fetchone()
+        match = external or by_url or replay
         fields = ("company", "position", "profile_url")
         if match:
             person_id = match[0]
@@ -180,20 +190,41 @@ def merge_records(conn, kind, dataset, parsed, owner_key, owner_id, *, origin=No
             if external and url and old["profile_url"] and url != old["profile_url"]:
                 errors.append(f"People row {profile['row']}: dataset ID has a different saved profile URL")
                 continue
-            duplicates.append({"row": profile["row"], "name": profile["name"],
-                               "reason": "dataset ID" if external else "profile URL"})
-            for field in ("name", *fields):
-                if old[field] and profile[field] and old[field] != profile[field]:
-                    conflicts.append(f"People row {profile['row']}: kept saved {field}")
-            conn.execute("UPDATE profiles SET company = COALESCE(company, ?), "
-                         "position = COALESCE(position, ?), profile_url = COALESCE(profile_url, ?) WHERE id = ?",
-                         tuple(profile[field] for field in fields) + (person_id,))
+            if not replay:
+                duplicates.append({"row": profile["row"], "name": profile["name"],
+                                   "reason": "dataset ID" if external else "profile URL"})
+            adopted = fork_id is None and conn.execute(
+                "DELETE FROM fork_only_profiles WHERE person_id=?", (person_id,),
+            ).rowcount
+            if adopted:
+                if linkedin and person_id != owner_id:
+                    conn.execute("INSERT OR IGNORE INTO linkedin_import_only_profiles VALUES (?)", (person_id,))
+                conn.execute("UPDATE profiles SET name=?,company=?,position=? WHERE id=?",
+                             (profile["name"], profile["company"], profile["position"], person_id))
+            else:
+                for field in ("name", *fields):
+                    if old[field] and profile[field] and old[field] != profile[field]:
+                        conflicts.append(f"People row {profile['row']}: kept saved {field}")
+                if fork_id is None:
+                    conn.execute("UPDATE profiles SET company = COALESCE(company, ?), "
+                                 "position = COALESCE(position, ?), profile_url = COALESCE(profile_url, ?) WHERE id = ?",
+                                 tuple(profile[field] for field in fields) + (person_id,))
         else:
             person_id = conn.execute(
                 "INSERT INTO profiles(name, company, position, profile_url) VALUES (?, ?, ?, ?)",
                 (profile["name"], *(profile[field] for field in fields)),
             ).lastrowid
+            if fork_id is not None:
+                conn.execute("INSERT INTO fork_only_profiles VALUES (?)", (person_id,))
+            elif linkedin:
+                conn.execute("INSERT INTO linkedin_import_only_profiles VALUES (?)", (person_id,))
+        if fork_id is not None:
+            record_fork_profile(conn, fork_id, person_id, profile["name"], profile["company"], profile["position"])
+        if file_digest and owner_id is not None and not url:
+            conn.execute("INSERT OR IGNORE INTO linkedin_import_rows VALUES (?,?,?,?)",
+                         (owner_id, file_digest, key, person_id))
         if not linkedin:
+            conn.execute("DELETE FROM linkedin_import_only_profiles WHERE person_id=?", (person_id,))
             conn.execute("INSERT OR IGNORE INTO identities VALUES (?, ?, ?)", (dataset, key, person_id))
         resolved[key] = person_id
         dates[key] = profile["connected_on"]
@@ -201,7 +232,15 @@ def merge_records(conn, kind, dataset, parsed, owner_key, owner_id, *, origin=No
         if owner_id is None:
             errors.append("Select the account owner's profile before importing LinkedIn connections")
         else:
-            conn.execute("UPDATE settings SET owner_id = COALESCE(owner_id, ?)", (owner_id,))
+            if fork_id is None:
+                conn.execute("DELETE FROM linkedin_import_only_profiles WHERE person_id=?", (owner_id,))
+                if any(person != owner_id for person in resolved.values()) and conn.execute(
+                    "DELETE FROM fork_only_profiles WHERE person_id=?", (owner_id,),
+                ).rowcount:
+                    # Selecting this person as the exporter supplies independent
+                    # evidence for their identity, but no employer or position.
+                    conn.execute("UPDATE profiles SET company=NULL,position=NULL WHERE id=?", (owner_id,))
+                conn.execute("UPDATE settings SET owner_id = COALESCE(owner_id, ?)", (owner_id,))
             for key, person in resolved.items():
                 if person == owner_id:
                     conflicts.append(f"People row {key}: skipped self-connection")
@@ -228,3 +267,87 @@ def merge_records(conn, kind, dataset, parsed, owner_key, owner_id, *, origin=No
             "missing": missing,
             "invalid_rows": sum(error.startswith(("People row ", "Relationships row ")) for error in errors),
             "errors": errors, "conflicts": conflicts}
+
+
+def record_fork_profile(conn, fork_id, person_id, name, company=None, position=None):
+    conn.execute(
+        "INSERT INTO fork_profile_details VALUES (?,?,?,?,?) ON CONFLICT(request_id, person_id) "
+        "DO UPDATE SET name=excluded.name, company=excluded.company, position=excluded.position",
+        (fork_id, person_id, name, company, position),
+    )
+
+
+def prune_relationships(conn, edges):
+    conn.executemany(
+        "DELETE FROM relationships WHERE source=? AND target=? "
+        "AND NOT EXISTS (SELECT 1 FROM evidence e "
+        "WHERE e.source=relationships.source AND e.target=relationships.target)",
+        edges,
+    )
+
+
+def restore_fork_profiles(conn):
+    conn.execute("""
+        UPDATE profiles SET (name, company, position) = (
+            SELECT d.name,d.company,d.position FROM fork_profile_details d
+            WHERE d.person_id=profiles.id ORDER BY d.request_id LIMIT 1
+        ) WHERE id IN (SELECT person_id FROM fork_only_profiles)
+    """)
+
+
+def initialize_linkedin_provenance(conn):
+    if conn.execute("SELECT 1 FROM linkedin_import_provenance_initialized").fetchone():
+        return
+    # Earlier stores tracked each relationship's exporter. Only infer contact
+    # ownership from that provenance, keeping named hubs and independent rows.
+    conn.execute("""
+        INSERT OR IGNORE INTO linkedin_import_only_profiles
+        SELECT DISTINCT CASE WHEN c.owner_id=c.source THEN c.target ELSE c.source END AS person
+        FROM evidence_contributors c WHERE c.origin LIKE 'linkedin:%'
+        AND person NOT IN (SELECT owner_id FROM evidence_contributors WHERE origin LIKE 'linkedin:%')
+        AND person NOT IN (SELECT person_id FROM identities)
+        AND person NOT IN (SELECT owner_id FROM settings WHERE owner_id IS NOT NULL)
+        AND person NOT IN (SELECT person_id FROM fork_only_profiles)
+        AND person NOT IN (
+            SELECT source FROM evidence WHERE origin='manual'
+            UNION SELECT target FROM evidence WHERE origin='manual'
+        )
+    """)
+    conn.execute("INSERT INTO linkedin_import_provenance_initialized VALUES (1)")
+
+
+def remove_linkedin_import(conn, owner_id, dataset):
+    origin = f"linkedin:{dataset}"
+    edges = conn.execute(
+        "SELECT source,target FROM evidence_contributors WHERE owner_id=? AND origin=?",
+        (owner_id, origin),
+    ).fetchall()
+    if not edges:
+        return False
+    initialize_linkedin_provenance(conn)
+    conn.execute("DELETE FROM evidence_contributors WHERE owner_id=? AND origin=?", (owner_id, origin))
+    conn.executemany(
+        "DELETE FROM evidence WHERE source=? AND target=? AND origin=? "
+        "AND NOT EXISTS (SELECT 1 FROM evidence_contributors c "
+        "WHERE c.source=evidence.source AND c.target=evidence.target AND c.origin=evidence.origin)",
+        [(a, b, origin) for a, b in edges],
+    )
+    prune_relationships(conn, edges)
+    for a, b in edges:
+        person = b if a == owner_id else a
+        if not conn.execute("SELECT 1 FROM linkedin_import_only_profiles WHERE person_id=?", (person,)).fetchone():
+            continue
+        independent = conn.execute(
+            "SELECT 1 FROM evidence WHERE (source=? OR target=?) AND origin NOT LIKE 'fork:%' "
+            "UNION ALL SELECT 1 FROM settings WHERE owner_id=? LIMIT 1",
+            (person, person, person),
+        ).fetchone()
+        if independent:
+            continue
+        if conn.execute("SELECT 1 FROM fork_profile_details WHERE person_id=?", (person,)).fetchone():
+            conn.execute("DELETE FROM linkedin_import_only_profiles WHERE person_id=?", (person,))
+            conn.execute("INSERT OR IGNORE INTO fork_only_profiles VALUES (?)", (person,))
+        elif not conn.execute("SELECT 1 FROM relationships WHERE source=? OR target=?", (person, person)).fetchone():
+            conn.execute("DELETE FROM profiles WHERE id=?", (person,))
+    restore_fork_profiles(conn)
+    return True

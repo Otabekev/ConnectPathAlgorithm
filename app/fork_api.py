@@ -49,8 +49,10 @@ def list_forks(request: Request):
         for side, other in (("incoming", "requester"), ("sent", "recipient")):
             own = "recipient" if other == "requester" else "requester"
             rows = conn.execute(
-                f"SELECT f.id,f.status,f.created_at,a.name,a.linkedin_url FROM fork_requests f "
-                f"JOIN accounts a ON a.id=f.{other} WHERE f.{own}=? ORDER BY f.id DESC",
+                f"SELECT f.id,CASE WHEN m.request_id IS NOT NULL THEN 'removed' WHEN r.request_id IS NOT NULL THEN 'revoked' ELSE f.status END AS status,"
+                f"f.created_at,r.revoked_at,a.name,a.linkedin_url FROM fork_requests f "
+                f"JOIN accounts a ON a.id=f.{other} LEFT JOIN fork_revocations r ON r.request_id=f.id "
+                f"LEFT JOIN fork_removals m ON m.request_id=f.id WHERE f.{own}=? ORDER BY f.id DESC",
                 (account["id"],),
             )
             result[side] = [dict(row, scope=SCOPE) for row in rows]
@@ -64,15 +66,34 @@ def send(request: Request, person_id: int):
     member = find_member(accounts, request.state.personal, account, person_id)
     if not member or not member["linked"]:
         raise HTTPException(403, "Confirm the connection's account before requesting a fork")
+    return create_request(accounts, account["id"], member["id"])
+
+
+@router.post("/forks/{request_id}/request-again", status_code=201)
+def request_again(request: Request, request_id: int):
+    account = require_account(request)
+    accounts = request.app.state.accounts
+    with accounts.connect() as conn:
+        prior = conn.execute(
+            "SELECT recipient FROM fork_requests f JOIN fork_removals m ON m.request_id=f.id "
+            "WHERE f.id=? AND f.requester=?", (request_id, account["id"]),
+        ).fetchone()
+    if not prior:
+        raise HTTPException(404, "Removed fork not found")
+    return create_request(accounts, account["id"], prior["recipient"])
+
+
+def create_request(accounts, requester, recipient):
     with accounts.connect(write=True) as conn:
         exists = conn.execute(
-            "SELECT 1 FROM fork_requests WHERE requester=? AND recipient=? AND status IN ('pending','approved')",
-            (account["id"], member["id"]),
+            "SELECT 1 FROM fork_requests f LEFT JOIN fork_revocations r ON r.request_id=f.id "
+            "WHERE f.requester=? AND f.recipient=? AND f.status IN ('pending','approved') AND r.request_id IS NULL",
+            (requester, recipient),
         ).fetchone()
         if exists:
             raise HTTPException(409, "A pending or approved fork already exists")
         result = conn.execute("INSERT INTO fork_requests(requester,recipient) VALUES (?,?)",
-                              (account["id"], member["id"]))
+                              (requester, recipient))
         return {"id": result.lastrowid, "status": "pending"}
 
 
@@ -85,6 +106,8 @@ def decide(request: Request, request_id: int, form: Decision):
                             (request_id, account["id"])).fetchone()
         if not item:
             raise HTTPException(404, "Incoming fork request not found")
+        if conn.execute("SELECT 1 FROM fork_revocations WHERE request_id=?", (request_id,)).fetchone():
+            raise HTTPException(409, "This fork has been revoked")
         if item["status"] != "pending" and item["status"] != form.status:
             raise HTTPException(409, "The request has already been decided")
         if form.status == "approved" and not form.authorized:
@@ -93,6 +116,36 @@ def decide(request: Request, request_id: int, form: Decision):
     if form.status == "approved":
         sync(accounts, item["requester"], request_id)
     return {"status": form.status}
+
+
+@router.post("/forks/{request_id}/revoke")
+def revoke(request: Request, request_id: int):
+    return close_fork(request, request_id, removed=False)
+
+
+@router.post("/contributors/{request_id}/remove")
+def remove(request: Request, request_id: int):
+    return close_fork(request, request_id, removed=True)
+
+
+def close_fork(request, request_id, *, removed):
+    account = require_account(request)
+    accounts = request.app.state.accounts
+    party = "requester" if removed else "recipient"
+    with accounts.connect(write=True) as conn:
+        item = conn.execute(f"SELECT requester,status FROM fork_requests WHERE id=? AND {party}=?",
+                            (request_id, account["id"])).fetchone()
+        if not item:
+            raise HTTPException(404, "Fork request not found")
+        if item["status"] != "approved":
+            raise HTTPException(409, "Only approved forks can be closed")
+        closed = conn.execute("INSERT OR IGNORE INTO fork_revocations(request_id) VALUES (?)",
+                              (request_id,)).rowcount
+        if removed and closed:
+            conn.execute("INSERT INTO fork_removals VALUES (?)", (request_id,))
+        was_removed = conn.execute("SELECT 1 FROM fork_removals WHERE request_id=?", (request_id,)).fetchone()
+    sync(accounts, item["requester"])
+    return {"status": "removed" if was_removed else "revoked"}
 
 
 @router.get("/contributors")

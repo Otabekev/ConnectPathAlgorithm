@@ -437,5 +437,5 @@ body.perf-page { height: auto; overflow: visible; }      /* the route finder loc
 .fork-state { font-weight: 700; text-transform: capitalize; }
 .fork-state[data-status="pending"] { color: #fbbf24; }
 .fork-state[data-status="approved"] { color: #6ee7b7; }
-.fork-state[data-status="declined"] { color: #fca5a5; }
+.fork-state[data-status="declined"], .fork-state[data-status="revoked"], .fork-state[data-status="removed"] { color: #fca5a5; }
 .fork-link { display: grid; gap: .4rem; margin: .7rem 0; }

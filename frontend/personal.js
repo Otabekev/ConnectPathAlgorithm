@@ -1,6 +1,6 @@
 "use strict";
 
-if (personalMode) runPersonalDashboard();
+const personalDashboardReady = personalMode ? runPersonalDashboard() : null;
 
 async function runPersonalDashboard() {
   const panel = $("#personal-panel");
@@ -84,12 +84,14 @@ async function runPersonalDashboard() {
   }
 
   async function refresh(selected) {
+    analysisRevision++;
     discardPreview();
     await loadManagement(selected);
     hideProfile();
     setTarget(null);
     clearRouteResults();
     state.searchMatchIds = null;
+    state.searchResults = [];
     $("#search-results").replaceChildren();
     const owner = data.profiles.find((p) => p.id === data.owner_id);
     if (owner) await setSource(owner, { rerun: false });
@@ -234,4 +236,5 @@ async function runPersonalDashboard() {
   panel.hidden = false;
   formatChanged();
   await act(() => loadManagement());
+  return () => refresh(Number(fields.id.value) || null);
 }

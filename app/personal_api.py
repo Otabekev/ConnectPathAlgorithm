@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field, StringConstraints
 
 from app.import_csv import MAX_FILE, profile_url
 from app.forks import authorize_import, publish
-from app.personal import add_evidence, merge_import, require_person, settings
+from app.personal import add_evidence, merge_import, remove_linkedin_import, require_person, settings
 from engine.paths import edge_key
 
 router = APIRouter(prefix="/personal/api")
@@ -37,6 +37,10 @@ class ImportInput(BaseModel):
     owner_key: OptionalText = None
     owner_id: int | None = None
     shareable: bool = False
+
+
+class ManualImportRemoval(BaseModel):
+    dataset: Name
 
 
 class Confirmation(ImportInput):
@@ -113,6 +117,8 @@ def create_profile(request: Request, profile: ProfileInput):
 def update_profile(request: Request, person_id: int, profile: ProfileInput):
     with store(request).connect(write=True) as conn:
         require_person(conn, person_id)
+        conn.execute("DELETE FROM fork_only_profiles WHERE person_id=?", (person_id,))
+        conn.execute("DELETE FROM linkedin_import_only_profiles WHERE person_id=?", (person_id,))
         conn.execute("UPDATE profiles SET name = ?, company = ?, position = ?, profile_url = ? WHERE id = ?",
                      (profile.name, profile.company or None, profile.position or None,
                       profile_url(profile.profile_url), person_id))
@@ -159,6 +165,30 @@ def delete_relationship(request: Request, source: int, target: int):
 def clear(request: Request, confirm: Literal["clear"]):
     with store(request).connect(write=True) as conn:
         conn.execute("DELETE FROM profiles")
+    return {"ok": True}
+
+
+@router.get("/manual-contributors")
+def manual_contributors(request: Request):
+    with store(request).connect() as conn:
+        rows = conn.execute(
+            "SELECT p.id AS hub_id,p.name,SUBSTR(c.origin,10) AS dataset,COUNT(*) AS connection_count "
+            "FROM evidence_contributors c JOIN profiles p ON p.id=c.owner_id "
+            "WHERE c.origin LIKE 'linkedin:%' AND p.profile_url IS NOT ? "
+            "GROUP BY p.id,c.origin ORDER BY p.name,c.origin",
+            (request.state.account["linkedin_url"],),
+        )
+        return [dict(row) for row in rows]
+
+
+@router.post("/manual-contributors/{owner_id}/remove")
+def remove_manual_contributor(request: Request, owner_id: int, form: ManualImportRemoval):
+    with store(request).connect(write=True) as conn:
+        owner = conn.execute("SELECT profile_url FROM profiles WHERE id=?", (owner_id,)).fetchone()
+        if owner is None or owner["profile_url"] == request.state.account["linkedin_url"]:
+            raise HTTPException(404, "Manual contributor import not found")
+        if not remove_linkedin_import(conn, owner_id, form.dataset):
+            raise HTTPException(404, "Manual contributor import not found")
     return {"ok": True}
 
 

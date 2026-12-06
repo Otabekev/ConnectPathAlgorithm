@@ -33,12 +33,13 @@ class TestForking(unittest.TestCase):
             "password": "A classroom password", "password_confirmation": "A classroom password",
         } | changes)
 
-    def import_network(self, client, rows, shareable=False):
-        owner = self.call(client, "GET", "manage")["owner_id"]
+    def import_network(self, client, rows, shareable=False, *, owner=None, dataset="Synthetic"):
+        if owner is None:
+            owner = self.call(client, "GET", "manage")["owner_id"]
         raw = "First Name,Last Name,Company,Position,URL,Email Address\n"
         raw += "\n".join(f"{name},Example,{company},Engineer,{url},hidden@example.test"
                          for name, company, url in rows)
-        data = {"kind": "linkedin", "dataset": "Synthetic", "owner_id": owner,
+        data = {"kind": "linkedin", "dataset": dataset, "owner_id": owner,
                 "people_csv": raw, "shareable": shareable}
         preview = self.call(client, "POST", "import/preview", json=data)
         self.assertEqual(preview["errors"], [])
@@ -146,3 +147,162 @@ class TestForking(unittest.TestCase):
         self.link(self.c, a_in_c, a_account)
         self.approve(self.a, self.send(self.c, a_in_c))
         self.assertNotIn("New Example", {node["name"] for node in self.graph(self.c)["nodes"]})
+
+    def test_revocation_removes_only_unauthorized_data_and_persists(self):
+        bob = self.register(self.b, "B")
+        casey = self.register(self.c, "C")
+        self.register(self.a, "A")
+        b = ("Bob", "Local", bob["linkedin_url"])
+        c = ("Casey", "Local", casey["linkedin_url"])
+        shared_url = "https://linkedin.com/in/shared"
+        overlap = ("Overlap", "", "https://linkedin.com/in/overlap")
+        private = ("Private", "Private Company", "https://linkedin.com/in/b-private")
+        self.import_network(self.a, [b, c])
+        initial = self.graph(self.a)
+        b_id = self.node(initial, "Bob Example")["id"]
+        c_id = self.node(initial, "Casey Example")["id"]
+        self.import_network(self.a, [overlap], owner=b_id, dataset="Existing collaborator export")
+        self.import_network(self.b, [
+            ("Shared", "Bob Company", shared_url),
+            ("Overlap", "Contribution only", overlap[2]),
+            ("Exclusive", "Exclusive Company", "https://linkedin.com/in/exclusive"),
+            ("Voluntary", "Fork-only employer", "https://linkedin.com/in/voluntary"),
+        ], shareable=True)
+        imported_hub = self.call(self.b, "POST", "profiles", 201, json={"name": "Volunteer"})["id"]
+        self.import_network(self.b, [private], owner=imported_hub, dataset="Volunteer export")
+        original_b = self.graph(self.b)
+        self.link(self.a, b_id, bob)
+        self.link(self.a, c_id, casey)
+        self.import_network(self.c, [("Alternate", "Casey Company", shared_url)], shareable=True)
+
+        first = self.send(self.a, b_id)
+        second = self.send(self.a, c_id)
+        self.approve(self.b, first)
+        self.approve(self.c, second)
+        expanded = self.graph(self.a)
+        exclusive_id = self.node(expanded, "Exclusive Example")["id"]
+        self.node(expanded, "Shared Example")
+        self.assertNotIn("Private Example", [p["name"] for p in expanded["nodes"]])
+        voluntary_id = self.node(expanded, "Voluntary Example")["id"]
+        self.import_network(self.a, [("Imported", "Independent employer", "https://linkedin.com/in/imported")],
+                            owner=voluntary_id, dataset="Later volunteer export")
+
+        self.call(self.a, "POST", f"forks/{first}/revoke", 404)
+        self.call(self.c, "POST", f"forks/{first}/revoke", 404)
+        self.call(self.b, "POST", f"forks/{first}/revoke")
+        self.call(self.b, "POST", f"forks/{first}/revoke")
+        self.call(self.b, "POST", f"forks/{first}/decision", 409,
+                  json={"status": "approved", "authorized": True})
+        self.call(self.a, "POST", f"contributors/{first}/sync", 404)
+        self.call(self.a, "GET", f"people/{exclusive_id}", 404)
+        self.assertEqual(self.graph(self.b), original_b)
+        remaining = self.graph(self.a)
+        self.assertEqual(self.node(remaining, "Alternate Example")["company"], "Casey Company")
+        self.assertIsNone(self.node(remaining, "Overlap Example")["company"])
+        self.assertEqual(self.node(remaining, "Overlap Example")["hops"], 2)
+        self.assertIsNone(self.node(remaining, "Voluntary Example")["company"])
+        self.assertEqual(self.node(remaining, "Voluntary Example")["degree"], 1)
+        self.assertEqual(self.node(remaining, "Imported Example")["degree"], 1)
+        self.assertEqual([item["id"] for item in self.call(self.a, "GET", "contributors")], [second])
+        self.assertEqual(self.call(self.a, "GET", f"membership/{b_id}")["status"], "revoked")
+        self.assertNotIn(f"fork:{first}", [item["origin"] for item in self.call(self.a, "GET", "manage")["evidence"]])
+
+        self.import_network(self.b, [("Later", "New Company", "https://linkedin.com/in/later")], shareable=True)
+        restarted = create_app(NetworkService(seed_graph()), personal_path=self.legacy)
+        with TestClient(restarted, cookies=self.a.cookies) as requester, TestClient(restarted) as contributor:
+            self.call(contributor, "POST", "account/login",
+                      json={"email": "b@example.test", "password": "A classroom password"})
+            self.node(self.graph(contributor), "Later Example")
+            self.assertEqual(self.graph(requester), remaining)
+            self.assertEqual(self.call(requester, "GET", "forks")["sent"][1]["status"], "revoked")
+            new_request = self.send(requester, b_id)
+            self.assertNotEqual(new_request, first)
+            self.assertEqual(self.graph(requester), remaining)
+            self.approve(contributor, new_request)
+            self.node(self.graph(requester), "Later Example")
+
+    def test_revocation_cleans_preupgrade_graph_using_edge_provenance(self):
+        requester = self.register(self.a, "A")
+        bob = self.register(self.b, "B")
+        self.import_network(self.a, [("Bob", "Local", bob["linkedin_url"])])
+        before = self.graph(self.a)
+        b_id = self.node(before, "Bob Example")["id"]
+        self.import_network(self.b, [("Old", "Imported", "https://linkedin.com/in/old")], shareable=True)
+        self.link(self.a, b_id, bob)
+        request_id = self.send(self.a, b_id)
+        self.approve(self.b, request_id)
+        self.node(self.graph(self.a), "Old Example")
+        with self.app.state.accounts.store(requester["id"]).connect(write=True) as conn:
+            for table in ("fork_only_profiles", "fork_profile_details", "fork_provenance_initialized"):
+                conn.execute(f"DELETE FROM {table}")
+        self.call(self.b, "POST", f"forks/{request_id}/revoke")
+        self.assertEqual(self.graph(self.a), before)
+
+    def test_identical_csv_reimport_without_a_url_preserves_counts(self):
+        self.register(self.a, "A")
+        self.import_network(self.a, [("Same Name", "Company", ""), ("Same Name", "Company", "")])
+        before = self.graph(self.a)
+        self.assertEqual(before["stats"]["direct"], 2)
+        self.import_network(self.a, [("Same Name", "Company", ""), ("Same Name", "Company", "")])
+        self.assertEqual(self.graph(self.a), before)
+    def test_requester_merges_removes_and_requests_again(self):
+        self.register(self.a, "A")
+        bob = self.register(self.b, "B")
+        self.register(self.c, "C")
+        self.import_network(self.a, [("Bob", "Known", bob["linkedin_url"])])
+        original = self.graph(self.a)
+        b_id = self.node(original, "Bob Example")["id"]
+        self.import_network(self.b, [("New", "Fork Lab", "https://linkedin.com/in/fork-contact")], shareable=True)
+        source = self.graph(self.b)
+        self.link(self.a, b_id, bob)
+        first = self.send(self.a, b_id)
+        self.approve(self.b, first)
+        first_merge = self.graph(self.a)
+        new_id = self.node(first_merge, "New Example")["id"]
+        self.assertEqual(self.node(first_merge, "New Example")["hops"], 2)
+        self.call(self.c, "POST", f"contributors/{first}/remove", 404)
+        self.call(self.b, "POST", f"contributors/{first}/remove", 404)
+        self.assertEqual(self.call(self.a, "POST", f"contributors/{first}/remove")["status"], "removed")
+        self.assertEqual(self.call(self.a, "POST", f"contributors/{first}/remove")["status"], "removed")
+        self.assertEqual(self.graph(self.a), original)
+        self.assertEqual(self.graph(self.b), source)
+        self.call(self.a, "GET", f"people/{new_id}", 404)
+        self.call(self.a, "POST", f"contributors/{first}/sync", 404)
+        self.call(self.a, "POST", f"forks/{first}/decision", 404, json={"status": "approved"})
+        self.call(self.c, "POST", f"forks/{first}/request-again", 404)
+        second = self.call(self.a, "POST", f"forks/{first}/request-again", 201)["id"]
+        self.assertNotEqual(first, second)
+        self.assertEqual(self.graph(self.a), original)
+        self.approve(self.b, second)
+        remerged = self.graph(self.a)
+        self.assertEqual(remerged["stats"], first_merge["stats"])
+        self.assertEqual(self.node(remerged, "New Example")["hops"], 2)
+        self.assertEqual(self.graph(self.b), source)
+
+    def test_removing_manual_import_by_exporter_and_label_preserves_other_sources(self):
+        self.register(self.a, "A")
+        bob = self.register(self.b, "B")
+        original = ("Bob", "Known", bob["linkedin_url"])
+        shared = ("Shared", "Overlap", "https://linkedin.com/in/overlap")
+        only_manual = ("Manual", "Independent", "https://linkedin.com/in/manual-only")
+        self.import_network(self.a, [original])
+        b_id = self.node(self.graph(self.a), "Bob Example")["id"]
+        self.import_network(self.a, [shared, only_manual], owner=b_id, dataset="Imported")
+        self.import_network(self.a, [only_manual], owner=b_id, dataset="Retained")
+        self.import_network(self.b, [shared], shareable=True)
+        self.link(self.a, b_id, bob)
+        approved = self.send(self.a, b_id)
+        self.approve(self.b, approved)
+        self.assertEqual([row["dataset"] for row in self.call(self.a, "GET", "manual-contributors")],
+                         ["Imported", "Retained"])
+        self.call(self.b, "POST", f"manual-contributors/{b_id}/remove", 404, json={"dataset": "Imported"})
+        self.call(self.a, "POST", f"manual-contributors/{b_id}/remove", json={"dataset": "Imported"})
+        remaining = self.graph(self.a)
+        self.assertEqual(self.node(remaining, "Manual Example")["hops"], 2)
+        self.assertEqual(self.node(remaining, "Shared Example")["hops"], 2)
+        self.call(self.a, "POST", f"manual-contributors/{b_id}/remove", json={"dataset": "Retained"})
+        self.assertNotIn("Manual Example", {node["name"] for node in self.graph(self.a)["nodes"]})
+        self.assertEqual(self.node(self.graph(self.a), "Shared Example")["hops"], 2)
+        self.call(self.a, "POST", f"contributors/{approved}/remove")
+        self.assertNotIn("Shared Example", {node["name"] for node in self.graph(self.a)["nodes"]})
+        self.assertEqual(self.node(self.graph(self.a), "Bob Example")["hops"], 1)

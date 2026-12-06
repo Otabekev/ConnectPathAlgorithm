@@ -8,21 +8,32 @@ From the repository root in PowerShell, use the existing virtual environment. On
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Open `http://127.0.0.1:8000/`. The app creates the fictional SQLite database at first start if needed. The separate personal database is created at `private_network/network.db` on first use. Use only data you are authorized to process. The three files in [samples](samples/) contain synthetic data.
+Open `http://127.0.0.1:8000/`. The app creates the fictional SQLite database
+if needed. Accounts and personal graphs are stored in the ignored
+`private_network/network.accounts/` directory.
 
-## Five-minute walkthrough
+## Real Network Forking
 
-1. Run the **Shortest vs. strongest + alternatives** demo case. Point out that the fewest introductions and the lowest total traversal cost can lead to different paths.
-2. Open **Personal network**. Pick **Custom CSV**, enter dataset label `classroom`, select [people.csv](samples/people.csv) and [connections.csv](samples/connections.csv), and set starting person CSV ID to `1`. Preview shows five valid profile rows, four valid relationships, zero matches on a fresh network, and three missing profile URLs. Cancel once to show the network stays unchanged. Select the files again, preview, and confirm.
-3. Check for five people, four relationships, two companies, two direct contacts, one reachable indirect contact, and two connected components. Find a route to Alex Kim. BFS finds the direct route and bounded DFS also finds the two-hop route through Sam Lee. Search for **Northwind** to see paths to Alex and Chris and an unreachable result for Jordan.
-4. Select Alex in the graph to highlight direct connections. Use **Expand neighborhood** to reveal another hop, or **Full graph** to show all known relationships.
-5. Preview the [synthetic LinkedIn export](samples/linkedin-connections.csv) using the same account owner. Alex is matched by URL, and Min is a new direct contact. Confirm and inspect the relationship list for source labels and dates.
-6. Switch back to **Demo network**. The fictional cases and the benchmark page are available. If you want to reset the classroom data, return to personal mode and choose **Clear personal network**. This also removes manually entered personal data.
+Use your own ConnectPath accounts and authorized LinkedIn exports. Follow the
+[real-account setup](README.md#test-with-your-own-exports) and the
+[two- to three-minute classroom walkthrough](README.md#two--to-three-minute-classroom-walkthrough).
+
+After rehearsal, the requester can use **Contributors → Remove Fork**.
+During the live demonstration, send a fresh request from the contributor’s
+profile or use **Fork Requests → Sent requests → Request Again**. The
+contributor approves it from their existing account.
+
+## Weighted Demo Network
+
+Run **Shortest vs. strongest + alternatives** to show why the fewest
+introductions and the lowest total traversal cost can lead to different paths.
+The fictional graph supports BFS, DFS, Dijkstra, and Yen routes. The
+**Performance results** page shows the existing benchmarks.
 
 ## Troubleshooting
 
 - If personal mode returns 403, use a loopback URL such as `http://127.0.0.1:8000/personal` from the machine running Uvicorn.
-- If a LinkedIn preview requests an owner, add a profile under **People and account owner**, select it, and choose **Set as account owner**.
+- If a LinkedIn preview requests a contributor, select the profile that exported the CSV. Add the profile under **People and account owner** if needed.
 - If CSV validation fails, export as UTF-8 and read the line-specific errors in the preview. Custom relationship endpoints must refer to IDs in the selected people CSV.
 - If a preview expires, preview again. Restarting the app or changing the personal network invalidates outstanding confirmations.
 - If routes are unavailable, check the selected starting person and the known edges. Separate components have no available path in the recorded network.

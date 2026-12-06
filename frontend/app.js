@@ -10,6 +10,7 @@
 
 const $ = (sel) => document.querySelector(sel);
 const personalMode = location.pathname === "/personal";
+const categories = personalMode ? personalCategories : demoCategories;
 
 const state = {
   source: null,        // {id, name, ...}
@@ -186,10 +187,11 @@ function renderStats(stats, forks = 0) {
 }
 
 /* ---------------------------------------------------------- profile card */
-async function showProfile(id) {
+async function showProfile(id, { expandFork = false } = {}) {
   expandedNeighborhood = false;
   selected = id;
-  inspectNode(id);
+  if (expandFork && hubMap?.forkHubs.has(id) && hubMap.hubSet.has(id)) setHubExpanded(id, true);
+  else inspectNode(id);
   try {
     const p = await api(`/api/people/${id}`);
     if (selected !== id) return;
@@ -217,9 +219,15 @@ async function showProfile(id) {
       <div class="actions">
         <button type="button" class="primary" data-act="target">Route to here</button>
         <button type="button" class="secondary" data-act="source">Start from here</button>
-        ${personalMode && p.degree ? '<button type="button" class="secondary" data-act="expand" aria-pressed="false">Expand neighborhood</button>' : ""}
+        ${hubMap?.hubSet.has(id) ? '<button type="button" class="secondary" data-act="hub"></button>' : ""}
+        ${personalMode && p.degree && !hubMap?.hubSet.has(id) ? '<button type="button" class="secondary" data-act="expand" aria-pressed="false">Expand neighborhood</button>' : ""}
       </div>`;
     card.hidden = false;
+    const hubButton = card.querySelector('[data-act="hub"]');
+    if (hubButton) {
+      configureHubButton(hubButton, id);
+      refreshHubButtons();
+    }
     if (personalMode) showMembership(id, card).catch((error) => toast(error.message));
     card.querySelector(".close").onclick = hideProfile;
     card.querySelector('[data-act="target"]').onclick = () => { hideProfile(); setTarget(p); switchTab("route"); runRoutes(); };
@@ -407,12 +415,16 @@ function applyFocus(focus) {
   });
 }
 
+let analysisRevision = 0;
+
 async function runRoutes({ focus = "both" } = {}) {
+  const revision = analysisRevision;
   if (!state.source) { toast("Pick who to start from first."); return; }
   if (!state.target) {
     const typed = targetPicker.text();
     if (typed) {
       const p = await findPersonByName(typed).catch(() => null);
+      if (revision !== analysisRevision) return;
       if (p) setTarget(p);
     }
     if (!state.target) { toast("Pick the person you want to reach."); return; }
@@ -423,6 +435,7 @@ async function runRoutes({ focus = "both" } = {}) {
   btn.disabled = true;
   try {
     const r = await api(`/api/routes?source=${state.source.id}&target=${state.target.id}&k=${k}&max_hops=${hops}&max_routes=50`);
+    if (revision !== analysisRevision) return;
     state.routes = r;
     renderRouteResults(r);
     markEndpoints();
@@ -436,12 +449,13 @@ async function runRoutes({ focus = "both" } = {}) {
 
 /* ---------------------------------------------------------------- search */
 async function runSearch() {
+  const revision = analysisRevision;
   const q = $("#search-input").value.trim();
   if (!q) { toast("Type a job title or company."); return; }
   if (!state.source) { toast("Pick who to start from first."); return; }
   try {
     const s = await api(`/api/search?source=${state.source.id}&q=${encodeURIComponent(q)}`);
-    renderSearch(s);
+    if (revision === analysisRevision) renderSearch(s);
   } catch (err) {
     toast(`Search failed: ${err.message}`);
   }
@@ -551,8 +565,7 @@ if (personalMode) {
   $(".demo-strip").hidden = true;
   $("#network-mode").href = "/";
   $("#network-mode").textContent = "Demo network";
-  $("#graph-layout option[value='hub']").hidden = false;
-  $("#graph-layout").value = "hub";
+  $("#graph-layout").closest("label").remove();
   $("#full-graph-control").hidden = false;
   $("#legacy-recovery-control").hidden = false;
   $("#hub-legend").hidden = false;

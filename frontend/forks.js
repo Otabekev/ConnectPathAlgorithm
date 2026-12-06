@@ -59,7 +59,8 @@ async function setupAccountNavigation() {
   let page = "network";
   let tab = "incoming";
   let request = 0;
-  let needsGraphRefresh = true;
+  let revision;
+  let checking = false;
   const nav = $("#account-nav");
   const panel = $("#account-panel");
   const content = $("#account-content");
@@ -70,6 +71,23 @@ async function setupAccountNavigation() {
   nav.hidden = false;
   $("#network-mode").hidden = true;
   $("#network-account").textContent = account.name;
+  const refreshDashboard = await personalDashboardReady;
+  revision = (await api("/api/revision")).revision;
+
+  async function refreshNetwork() {
+    if (checking || !$("#import-preview").hidden || $("#personal-controls").inert) return;
+    checking = true;
+    try {
+      const next = (await api("/api/revision")).revision;
+      if (next !== revision && page === "network" && $("#import-preview").hidden &&
+          !$("#personal-controls").inert) {
+        await refreshDashboard();
+        revision = next;
+      }
+    } finally {
+      checking = false;
+    }
+  }
 
   const timestamp = (value) => value ? new Date(value.replace(" ", "T") + "Z").toLocaleString() : "Pending";
 
@@ -95,10 +113,7 @@ async function setupAccountNavigation() {
     myNetwork.hidden = layout.hidden = next !== "network";
     panel.hidden = next === "network";
     if (next === "network") {
-      if (needsGraphRefresh) {
-        await loadGraph(state.source?.id);
-        needsGraphRefresh = false;
-      }
+      await refreshNetwork();
       return;
     }
     $("#account-heading").textContent = { forks: "Fork Requests", contributors: "Contributors", account: "Account" }[next];
@@ -111,7 +126,10 @@ async function setupAccountNavigation() {
         'You approve each fork request separately.</p>';
       return;
     }
-    const items = await api(next === "forks" ? "/api/forks" : "/api/contributors");
+    const [items, imports] = await Promise.all([
+      api(next === "forks" ? "/api/forks" : "/api/contributors"),
+      next === "contributors" ? api("/api/manual-contributors") : [],
+    ]);
     if (id !== request) return;
     if (next === "forks") {
       const tabs = document.createElement("div");
@@ -136,23 +154,51 @@ async function setupAccountNavigation() {
         row.innerHTML += '<p>' + esc(item.sync_status) + ' &middot; ' + (item.connection_count ?? 0) +
           ' shared connections &middot; Last sync ' + esc(timestamp(item.synced_at)) + '</p>' +
           '<button class="secondary" data-act="sync">Sync Network</button> ' +
-          '<button class="ghost" data-act="hub"' + (item.hub_id ? "" : " disabled") + '>View Hub</button>';
+          '<button class="ghost" data-act="hub"' + (item.hub_id ? "" : " disabled") + '>View Hub</button> ' +
+          '<button class="secondary" data-act="remove">Remove Fork</button>';
+        row.querySelector('[data-act="remove"]').onclick = action(async () => {
+          if (!confirm("Remove this fork from your network? You can send a new request later.")) return;
+          await forkPost("contributors/" + item.id + "/remove");
+          await show("contributors");
+          status.textContent = "Fork removed. Send a new request from Fork Requests → Sent requests.";
+        });
         row.querySelector('[data-act="sync"]').onclick = action(async () => {
           await forkPost("contributors/" + item.id + "/sync");
-          needsGraphRefresh = true;
           await show("contributors");
         });
         row.querySelector('[data-act="hub"]').onclick = action(async () => {
           await show("network");
-          $("#graph-layout").value = "hub";
-          positionGraph();
-          await showProfile(item.hub_id);
-          if (cy) focusNode(cy.getElementById(String(item.hub_id)));
+          await showProfile(item.hub_id, { expandFork: true });
           $("#graph").scrollIntoView({ block: "center" });
         });
       } else {
         row.innerHTML += '<p class="fork-state" data-status="' + item.status + '">' + item.status + '</p><p>' +
           esc(timestamp(item.created_at)) + ' &middot; ' + esc(item.scope) + '</p>';
+        if (tab === "incoming" && item.status === "approved") {
+          row.innerHTML += '<p>Revoking removes the data shared through this fork from the requester’s network.</p>' +
+            '<button class="secondary" type="button" data-act="revoke">Revoke access</button>';
+          row.querySelector('[data-act="revoke"]').onclick = action(async () => {
+            if (!confirm("Revoke this requester’s access to your shared contacts?")) return;
+            await forkPost("forks/" + item.id + "/revoke");
+            await show("forks");
+          });
+        }
+        if (tab === "sent" && item.status === "removed") {
+          const again = document.createElement("button");
+          again.className = "primary";
+          again.type = "button";
+          again.textContent = "Request Again";
+          again.onclick = action(async () => {
+            await forkPost("forks/" + item.id + "/request-again");
+            await show("forks");
+          });
+          row.append(again);
+        }
+        if (item.revoked_at) {
+          const revokedAt = document.createElement("p");
+          revokedAt.textContent = (item.status === "removed" ? "Fork removed " : "Access revoked ") + timestamp(item.revoked_at);
+          row.append(revokedAt);
+        }
         if (tab === "incoming" && item.status === "pending") {
           row.innerHTML += '<p>Approval shares a copy of eligible contacts from the exports you marked shareable.</p>' +
             '<label class="label-toggle"><input type="checkbox"> I am authorized to share these contacts</label> ' +
@@ -172,6 +218,27 @@ async function setupAccountNavigation() {
     }
     if (rows.length) content.append(list);
     else content.append(document.createTextNode(next === "forks" ? "No requests yet." : "No approved contributors yet."));
+    if (next === "contributors" && imports.length) {
+      const heading = document.createElement("h3");
+      heading.textContent = "Manual contributor imports";
+      content.append(heading);
+      const manual = document.createElement("ul");
+      manual.className = "fork-list";
+      for (const item of imports) {
+        const row = document.createElement("li");
+        row.innerHTML = '<strong>' + esc(item.name) + '</strong><p>' + esc(item.dataset) +
+          ' &middot; ' + item.connection_count + ' imported connections</p>' +
+          '<button class="secondary" type="button">Remove Import</button>';
+        row.querySelector("button").onclick = action(async () => {
+          if (!confirm("Remove this contributor import from your network?")) return;
+          await forkPost("manual-contributors/" + item.hub_id + "/remove", { dataset: item.dataset });
+          await show("contributors");
+          status.textContent = "Contributor import removed.";
+        });
+        manual.append(row);
+      }
+      content.append(manual);
+    }
   }
 
   for (const button of nav.querySelectorAll("[data-page]")) {
@@ -181,27 +248,15 @@ async function setupAccountNavigation() {
     await forkPost("account/logout");
     location.replace("/personal/sign-in");
   });
-  let revision = (await api("/api/revision")).revision;
-  let checking = false;
-  setInterval(async () => {
-    if (checking || document.hidden || page !== "network" || !$("#import-preview").hidden) return;
-    checking = true;
-    try {
-      const next = (await api("/api/revision")).revision;
-      if (next !== revision && page === "network" && $("#import-preview").hidden) {
-        await loadGraph(state.source?.id);
-        revision = next;
-      }
-    } catch (error) {
-      if (document.visibilityState === "visible") status.textContent = error.message;
-    } finally {
-      checking = false;
-    }
+  setInterval(() => {
+    if (!document.hidden && page === "network") refreshNetwork().catch((error) => toast(error.message));
   }, 5000);
   window.addEventListener("focus", async () => {
-    needsGraphRefresh = true;
-    if (page === "account" || (page === "network" && $("#import-preview").hidden === false)) return;
-    try { await show(page); } catch (error) { toast(error.message); }
+    if (page === "account") return;
+    try {
+      if (page === "network") await refreshNetwork();
+      else await show(page);
+    } catch (error) { toast(error.message); }
   });
 }
 

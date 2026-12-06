@@ -61,3 +61,31 @@ CREATE TABLE IF NOT EXISTS fork_sync (
     connection_count INTEGER NOT NULL,
     synced_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS fork_only_profiles (
+    person_id INTEGER PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS fork_profile_details (
+    request_id INTEGER NOT NULL,
+    person_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    company TEXT,
+    position TEXT,
+    PRIMARY KEY (request_id, person_id)
+);
+CREATE INDEX IF NOT EXISTS fork_profile_person ON fork_profile_details(person_id);
+CREATE TABLE IF NOT EXISTS fork_provenance_initialized (
+    id INTEGER PRIMARY KEY CHECK (id = 1)
+);
+CREATE TABLE IF NOT EXISTS linkedin_import_rows (
+    owner_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    file_digest TEXT NOT NULL,
+    row_key TEXT NOT NULL,
+    person_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    PRIMARY KEY (owner_id, file_digest, row_key)
+);
+CREATE TABLE IF NOT EXISTS linkedin_import_only_profiles (
+    person_id INTEGER PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS linkedin_import_provenance_initialized (
+    id INTEGER PRIMARY KEY CHECK (id = 1)
+);
