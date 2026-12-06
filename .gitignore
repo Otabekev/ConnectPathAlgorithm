@@ -6,12 +6,17 @@ __pycache__/
 
 # Env / secrets
 .env
+.env.*
+*.pem
+*.key
 
 # Local DB
 *.db
 *.sqlite3
 *.db-*
 *.sqlite3-*
+*.sqlite
+*.sqlite-*
 /private_network/
 *.csv
 !/samples/people.csv
@@ -21,3 +26,5 @@ __pycache__/
 # Editor
 .vscode/
 .idea/
+*.tmp
+*.log

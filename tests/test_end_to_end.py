@@ -168,7 +168,9 @@ class TestEndToEnd(unittest.TestCase):
         graph = self.get_json("/personal/api/graph")
         self.assertEqual(graph["stats"]["components"], 2)
         self.assertEqual(graph["stats"]["indirect"], 1)
-        self.assertEqual(self.get_json("/personal/api/routes?source=1&target=2")["strongest"]["cost"], 4)
+        personal_routes = self.get_json("/personal/api/routes?source=1&target=2")
+        self.assertIsNone(personal_routes["strongest"])
+        self.assertEqual(personal_routes["shortest"]["hops"], 1)
         self.assertEqual(self.get_json("/api/graph")["stats"]["people"], 500)
 
     def test_route_workflow_like_the_page(self):

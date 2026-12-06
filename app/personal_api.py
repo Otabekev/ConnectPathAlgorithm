@@ -26,7 +26,6 @@ class ProfileInput(BaseModel):
 class EdgeInput(BaseModel):
     source: int
     target: int
-    strength: Annotated[int, Field(ge=1, le=10)]
 
 
 class ImportInput(BaseModel):
@@ -79,10 +78,19 @@ def confirm(request: Request, draft: Confirmation):
 @router.get("/manage")
 def management(request: Request):
     with store(request).connect() as conn:
+        evidence = [dict(r) for r in conn.execute("SELECT * FROM evidence ORDER BY source, target, origin")]
+        owners = {}
+        for row in conn.execute("SELECT * FROM evidence_contributors ORDER BY owner_id"):
+            key = (row["source"], row["target"], row["origin"])
+            owners.setdefault(key, []).append(row["owner_id"])
+        for row in evidence:
+            key = (row["source"], row["target"], row["origin"])
+            if key in owners:
+                row["contributor_ids"] = owners[key]
         return {"owner_id": settings(conn)["owner_id"],
                 "profiles": [dict(r) for r in conn.execute("SELECT * FROM profiles ORDER BY id")],
                 "relationships": [dict(r) for r in conn.execute("SELECT * FROM relationships ORDER BY source, target")],
-                "evidence": [dict(r) for r in conn.execute("SELECT * FROM evidence ORDER BY source, target, origin")]}
+                "evidence": evidence}
 
 
 @router.post("/profiles", status_code=201)
@@ -127,20 +135,9 @@ def create_relationship(request: Request, edge: EdgeInput):
     with store(request).connect(write=True) as conn:
         require_person(conn, edge.source)
         require_person(conn, edge.target)
-        existing = add_evidence(conn, edge.source, edge.target, edge.strength, False, "manual")
+        existing = add_evidence(conn, edge.source, edge.target, "manual")
         if existing is not None:
-            raise HTTPException(409, "Relationship already exists. Use its strength editor.")
-    return {"ok": True}
-
-
-@router.put("/relationships")
-def edit_relationship(request: Request, edge: EdgeInput):
-    a, b = edge_key(edge.source, edge.target)
-    with store(request).connect(write=True) as conn:
-        result = conn.execute("UPDATE relationships SET strength = ?, estimated = 0 WHERE source = ? AND target = ?",
-                              (edge.strength, a, b))
-        if result.rowcount == 0:
-            raise HTTPException(404, "Relationship not found")
+            raise HTTPException(409, "Relationship already exists.")
     return {"ok": True}
 
 
@@ -162,6 +159,6 @@ def clear(request: Request, confirm: Literal["clear"]):
 def template(kind: Literal["people", "connections"]):
     contents = ("person_id,name,company,position,profile_url\n1,Alex Kim,Company A,Engineer,\n"
                 "2,Sam Lee,Company B,Analyst,\n" if kind == "people" else
-                "source_id,target_id,relationship_strength\n1,2,5\n")
+                "source_id,target_id\n1,2\n")
     return PlainTextResponse(contents, media_type="text/csv",
                              headers={"Content-Disposition": f'attachment; filename="{kind}.csv"'})

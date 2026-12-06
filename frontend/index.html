@@ -4,9 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ConnectPath</title>
+  <link rel="icon" href="data:,">
   <meta name="description" content="Find the best introduction route to a professional through mutual contacts.">
   <!-- ?v= forces browsers to fetch fresh files after an update; bump it when CSS/JS change. -->
-  <link rel="stylesheet" href="/static/styles.css?v=0.15.0">
+  <link rel="stylesheet" href="/static/styles.css?v=0.18.6">
 </head>
 <body>
   <header class="topbar">
@@ -37,9 +38,9 @@
 
   <section class="card personal-panel" id="personal-panel" hidden aria-label="Personal network management">
     <h2>Personal network</h2>
-    <p class="hint">Import only data you are authorized to use. Files are processed locally. A strength of 5 is used when the import supplies no strength.</p>
+    <p class="hint">Import only data you are authorized to use. Files are processed locally.</p>
     <div id="personal-controls">
-      <details open>
+      <details>
         <summary>Import CSV</summary>
         <form id="import-form" class="personal-grid">
           <label>Format <select name="kind"><option value="custom">Custom CSV</option><option value="linkedin">LinkedIn connections</option></select></label>
@@ -47,6 +48,7 @@
           <label>People or LinkedIn CSV <input type="file" name="people" accept=".csv,text/csv" required></label>
           <label data-custom>Relationships CSV <input type="file" name="edges" accept=".csv,text/csv"></label>
           <label data-custom>Starting person CSV ID <input name="owner_key" maxlength="200"></label>
+          <label data-linkedin hidden>Contributing account <select name="contributor"></select></label>
           <button type="submit" class="primary">Preview import</button>
         </form>
         <p class="hint" id="import-hint">Reuse a dataset label for repeat exports with the same person IDs. Pick a new label for unrelated IDs.</p>
@@ -76,7 +78,6 @@
         <form id="relationship-form" class="personal-grid">
           <label>From <select name="source" required></select></label>
           <label>To <select name="target" required></select></label>
-          <label>Strength <input name="strength" type="number" min="1" max="10" value="5" required></label>
           <button type="submit" class="primary">Add relationship</button>
         </form>
         <div id="relationships" class="personal-relationships"></div>
@@ -115,7 +116,7 @@
         <details class="options">
           <summary>Options</summary>
           <div class="option-grid">
-            <label>Alternatives to list <small>(Yen's K)</small>
+          <label>Alternatives to list
               <input id="opt-k" type="number" min="1" max="10" value="5"></label>
             <label>DFS hop limit <small>(1&ndash;6)</small>
               <input id="opt-hops" type="number" min="1" max="6" value="4"></label>
@@ -138,23 +139,59 @@
     </aside>
 
     <section class="graph-panel" aria-label="Network graph">
+      <div class="graph-controls">
+        <label>Layout <select id="graph-layout">
+          <option value="hub" hidden>Connection Hubs</option>
+          <option value="organic" selected>Organic Network</option>
+          <option value="degrees">Connection Degrees</option>
+          <option value="groups">Professional Groups</option>
+        </select></label>
+        <label>Category <select id="category-filter"><option value="">All categories</option></select></label>
+        <label>Degree <select id="degree-filter">
+          <option value="">All degrees</option>
+          <option value="1">First degree</option><option value="2">Second degree</option>
+          <option value="3">Third degree</option><option value="4+">Fourth or beyond</option>
+          <option value="none">Unreachable or unknown</option>
+        </select></label>
+        <label class="label-toggle"><input type="checkbox" id="show-labels" checked> Show labels</label>
+        <label class="label-toggle" id="full-graph-control" hidden><input type="checkbox" id="full-graph"> Show All Connections</label>
+        <label class="label-toggle" id="legacy-recovery-control" hidden title="Use only if older LinkedIn CSVs came from your account or direct contacts. Rows with two possible owners remain unassigned."><input type="checkbox" id="recover-legacy"> Recover older direct-account imports</label>
+        <button type="button" id="fit-graph" class="ghost">Fit graph</button>
+        <button type="button" id="reset-view" class="ghost">Reset view</button>
+        <div class="graph-search">
+          <select aria-label="Search by" id="graph-search-field">
+            <option value="name">Name</option><option value="company">Company</option><option value="title">Position</option>
+          </select>
+          <input aria-label="Search network" type="search" id="graph-query" placeholder="Search network">
+        </div>
+        <div id="graph-search-results" aria-live="polite" hidden></div>
+      </div>
+      <div class="graph-overview">
+        <p id="degree-summary" class="hint"></p>
+        <p id="overview-status" class="hint" aria-live="polite"></p>
+        <details><summary>Professional categories <small>inferred from job titles</small></summary>
+          <ul id="category-legend" class="legend"></ul>
+        </details>
+      </div>
+      <div id="hub-clusters" class="hub-clusters" aria-label="Expand or collapse a network cluster" hidden></div>
       <div class="graph-toolbar">
         <ul class="legend">
           <li><span class="key key-bfs"></span>Shortest (BFS)</li>
-          <li><span class="key key-dij"></span>Strongest (Dijkstra)</li>
+          <li class="demo-legend"><span class="key key-dij"></span>Strongest (Dijkstra)</li>
           <li><span class="key key-alt"></span>Selected alternative</li>
           <li><span class="dot dot-src"></span>Start</li>
           <li><span class="dot dot-dst"></span>Target</li>
-          <li><span class="num-chip">9</span>Strength (1–10)</li>
-          <li><span class="num-chip">2.</span>Order of introductions</li>
+          <li id="hub-legend" hidden><span class="dot dot-hub"></span>Intermediary hub</li>
         </ul>
-        <button type="button" id="reset-view" class="ghost">Reset view</button>
       </div>
-      <div id="graph" class="graph"></div>
+      <div class="graph-stage">
+        <div id="cluster-halos" aria-hidden="true"></div>
+        <div id="graph" class="graph"></div>
+        <div id="graph-tooltip" class="graph-tooltip" hidden></div>
+        <aside id="profile-card" class="profile-card" aria-label="Selected profile" hidden></aside>
+      </div>
       <p id="graph-empty" class="hint" hidden>Add a profile or import a CSV to see your network.</p>
-      <div id="map-labels" class="map-labels" aria-hidden="true" hidden></div>
-      <p class="graph-caption">Rings = BFS distance from the start profile &middot; thicker line = stronger relationship &middot; hover or click a person for details &middot; all profiles are fictional</p>
-      <div id="profile-card" class="profile-card" hidden></div>
+      <p class="graph-caption">Scroll to zoom · Drag to pan or move a person · Select a person to highlight their known connections</p>
       <div id="graph-fallback" class="graph-fallback" hidden>
         <strong>The graph could not be drawn.</strong>
         The Cytoscape.js graph library did not load. Routes and search still work.
@@ -168,7 +205,8 @@
        the demo works without internet. The CDN is only a backup if the local file is missing. -->
   <script src="/static/vendor/cytoscape.min.js?v=3.30.4"></script>
   <script>if (location.pathname === "/" && !window.cytoscape) document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/cytoscape/3.30.4/cytoscape.min.js"><\/script>')</script>
-  <script src="/static/app.js?v=0.15.0"></script>
-  <script src="/static/personal.js?v=0.15.0"></script>
+  <script src="/static/graph.js?v=0.18.6"></script>
+  <script src="/static/app.js?v=0.18.6"></script>
+  <script src="/static/personal.js?v=0.18.0"></script>
 </body>
 </html>

@@ -100,11 +100,7 @@ def parse_import(kind, people_csv, edges_csv):
                 a, b = values["source_id"], values["target_id"]
                 if a not in ids or b not in ids or a == b:
                     raise ValueError("Both endpoints must be distinct person IDs in the people file")
-                raw_strength = values.get("relationship_strength", "")
-                strength = int(raw_strength) if raw_strength else DEFAULT_STRENGTH
-                if not 1 <= strength <= 10:
-                    raise ValueError("Strength must be an integer from 1 to 10")
-                edges.append((a, b, strength, bool(raw_strength), row))
+                edges.append((a, b, row))
             except ValueError as exc:
                 errors.append(f"Relationships row {row}: {exc}")
     return people, edges, missing, errors

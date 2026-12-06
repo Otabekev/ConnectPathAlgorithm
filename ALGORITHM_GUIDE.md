@@ -9,7 +9,7 @@ ConnectPath uses AI-assisted software engineering. Codex helped implement and te
 3. Confirmation checks a signature bound to the draft and current network revision, reruns the same merge and commits it atomically. The personal database stores profiles, dataset IDs, relationships, evidence labels and optional connection dates.
 4. [`PersonalStore.network`](app/personal.py) loads the committed snapshot into a [`Graph`](engine/graph.py) and constructs a BST. The existing network service runs search and routing, and sends vertices, edges, paths and statistics to the browser. The frontend draws the map using the returned BFS levels.
 
-Use the sample graph to follow each example. Let O be the owner, A be Alex, S be Sam, C be Chris and J be Jordan. Known strengths are O–A 3, O–S 9, S–A 9 and A–C 8. J has no edges.
+Use the sample graph to follow each example. Let O be the owner, A be Alex, S be Sam, C be Chris and J be Jordan. The weighted examples use simulated strengths O–A 3, O–S 9, S–A 9 and A–C 8. Personal mode uses unit hops for those same edges. J has no edges.
 
 | Algorithm and code | Purpose, steps and example | Time, space and assumptions |
 | --- | --- | --- |
@@ -30,5 +30,5 @@ Use the sample graph to follow each example. Let O be the owner, A be Alex, S be
 - **Why a BST?** The course’s BST supports ordered name-prefix search and holds multiple profile IDs at a shared name key. An unbalanced tree can degrade to a chain.
 - **Why merge sort?** It provides predictable O(m log m) ranking even if values arrive already ordered. A stable merge preserves input order when ranking keys tie.
 - **How do we prevent accidental merges?** We match by normalized URL or by a stable custom ID within the same dataset. A conflicting identity blocks the import. A matching name alone never identifies a person.
-- **How do we know a LinkedIn contact is reachable?** The export describes a direct connection to its owner. We record that edge with default strength 5 when strength is unavailable. Paths use only recorded edges.
+- **How do we know a LinkedIn contact is reachable?** The export describes a direct connection to its owner. That edge counts as one hop in a personal network. Paths use only recorded edges.
 - **Why can the import be cancelled safely?** Preview rolls back all staged database changes. Confirmation reruns the merge in one transaction against the previewed revision. An error rolls back profiles, edges, evidence and the owner setting together.

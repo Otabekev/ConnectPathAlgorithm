@@ -23,9 +23,10 @@ async function runPersonalDashboard() {
 
   function formatChanged() {
     const linkedin = importFields.kind.value === "linkedin";
+    importForm.querySelector("[data-linkedin]").hidden = !linkedin;
     panel.querySelectorAll("[data-custom]").forEach((element) => { element.hidden = linkedin; });
     $("#import-hint").textContent = linkedin
-      ? "First add or select the exporting account owner under People and account owner. Prefer profile URLs to match repeat imports."
+      ? "Select the account that exported this CSV. Add their profile first if needed. A profile URL helps match repeat imports."
       : "Reuse a dataset label for repeat exports with the same person IDs. Pick a new label for unrelated IDs.";
   }
 
@@ -52,6 +53,9 @@ async function runPersonalDashboard() {
     }
     $("#owner-status").textContent = data.owner_id
       ? "Account owner: " + names.get(data.owner_id) : "Select an account owner to set the default starting person.";
+    importFields.contributor.replaceChildren(new Option("Select the account that exported this file", ""));
+    for (const p of data.profiles) importFields.contributor.add(new Option(p.name + " (#" + p.id + ")", p.id));
+    importFields.contributor.value = data.owner_id ?? "";
     const origins = new Map();
     for (const item of data.evidence) {
       const key = item.source + ":" + item.target;
@@ -64,13 +68,10 @@ async function runPersonalDashboard() {
         const key = edge.source + ":" + edge.target;
         const a = names.get(edge.source);
         const b = names.get(edge.target);
-        const label = a + " and " + b;
-        return '<form class="personal-edge" data-source="' + edge.source + '" data-target="' + edge.target + '">' +
-          '<span><b>' + esc(a) + '</b> ↔ <b>' + esc(b) + '</b><small>' +
-          esc((origins.get(key) ?? []).join(", ")) + (edge.estimated ? " · default strength" : "") +
-          '</small></span><label>Strength <input type="number" name="strength" min="1" max="10" required value="' +
-          edge.strength + '" aria-label="' + esc("Strength for " + label) + '"></label>' +
-          '<button class="secondary">Update</button><button class="ghost" type="button" data-remove>Remove</button></form>';
+        return '<div class="personal-edge" data-source="' + edge.source + '" data-target="' + edge.target + '">' +
+          '<span><b>' + esc(a) + '</b> &harr; <b>' + esc(b) + '</b><small>' +
+          esc((origins.get(key) ?? []).join(", ")) +
+          '</small></span><button class="ghost" type="button" data-remove>Remove</button></div>';
       }).join("")
       : '<p class="hint">No known relationships yet.</p>';
   }
@@ -137,7 +138,7 @@ async function runPersonalDashboard() {
         people_csv: await readCsv(importFields.people),
         edges_csv: kind === "custom" ? await readCsv(importFields.edges) : "",
         owner_key: kind === "custom" ? importFields.owner_key.value : null,
-        owner_id: kind === "linkedin" ? data.owner_id : null,
+        owner_id: kind === "linkedin" ? Number(importFields.contributor.value) || null : null,
       };
       const report = await send("import/preview", "POST", input);
       const summary = [
@@ -204,27 +205,15 @@ async function runPersonalDashboard() {
   relationshipForm.onsubmit = (event) => {
     event.preventDefault();
     act(async () => {
-      await send("relationships", "POST", Object.fromEntries(["source", "target", "strength"].map(
+      await send("relationships", "POST", Object.fromEntries(["source", "target"].map(
         (key) => [key, Number(relationshipForm.elements[key].value)])));
       await refresh();
       status.textContent = "Relationship added.";
     });
   };
-  $("#relationships").onsubmit = (event) => {
-    event.preventDefault();
-    const form = event.target;
-    act(async () => {
-      await send("relationships", "PUT", {
-        source: Number(form.dataset.source), target: Number(form.dataset.target),
-        strength: Number(form.elements.strength.value),
-      });
-      await refresh();
-      status.textContent = "Strength updated.";
-    });
-  };
   $("#relationships").onclick = (event) => {
     if (!event.target.matches("[data-remove]")) return;
-    const form = event.target.closest("form");
+    const form = event.target.closest(".personal-edge");
     act(async () => {
       if (!confirm("Remove this known relationship?")) return;
       await send("relationships/" + form.dataset.source + "/" + form.dataset.target, "DELETE");

@@ -28,6 +28,15 @@ CREATE TABLE IF NOT EXISTS evidence (
     PRIMARY KEY (source, target, origin),
     FOREIGN KEY (source, target) REFERENCES relationships(source, target) ON DELETE CASCADE
 );
+CREATE TABLE IF NOT EXISTS evidence_contributors (
+    source INTEGER NOT NULL,
+    target INTEGER NOT NULL,
+    origin TEXT NOT NULL,
+    owner_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    PRIMARY KEY (source, target, origin, owner_id),
+    FOREIGN KEY (source, target, origin) REFERENCES evidence(source, target, origin) ON DELETE CASCADE,
+    CHECK (owner_id = source OR owner_id = target)
+);
 CREATE TABLE IF NOT EXISTS settings (
     singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
     owner_id INTEGER REFERENCES profiles(id) ON DELETE SET NULL,

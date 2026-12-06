@@ -4,18 +4,24 @@
 
 Open **Personal network** from the home page at `http://127.0.0.1:8000/`.
 Import custom people and relationship CSVs or a LinkedIn connections export,
-review the preview, then confirm. You can also add and edit people and known
-relationships manually. The personal graph uses the existing search, route
-comparison and map. It adds direct and indirect reachability and separate
-connected component counts.
+review the preview, then confirm. For LinkedIn imports, choose the contributing
+profile that owns the export. You can also add and edit profiles and add known
+relationships manually.
+
+Use Connection Hubs to explore contributing accounts, or switch to Organic
+Network, Connection Degrees, or Professional Groups. The graph supports name,
+company and position search, category and degree filters, and profile inspection.
+Personal routes use BFS for the fewest hops and DFS with merge sort for ranked
+alternatives, with execution timings. The separate fictional demo supports
+weighted routes using Dijkstra and Yen's algorithm.
 
 Personal data is stored locally in the ignored `private_network/network.db`.
 Keep the server bound to loopback and use only data you are authorized to
 process. Custom IDs identify people within a dataset label. Use a new label
 when importing an unrelated ID namespace. Profiles without a reliable shared
 ID or URL remain separate, including repeated LinkedIn rows without URLs.
-When relationship strength is absent, routing uses the documented default of
-5. The app stores provenance for each source label without saving the CSV.
+Each known relationship counts as one hop in personal routes. The app stores
+provenance for each source label without saving the CSV.
 Clear personal data using the dashboard.
 
 See [DEMO_GUIDE.md](DEMO_GUIDE.md) for startup and synthetic examples, and
@@ -46,7 +52,7 @@ more than one meaning, so the app answers several questions:
 [Correctness](#correctness)). Libraries are used only for plumbing: FastAPI for
 the web server, SQLite for storage, Cytoscape.js for drawing the graph.
 
-The network is fictional: 500 profiles for the demo (a hand-made 24-person core
+The demo network is fictional: 500 profiles for the demo (a hand-made 24-person core
 plus 476 generated people), and larger generated ones for the performance experiments. It is not real LinkedIn data, and strengths are
 illustrative.
 
@@ -151,7 +157,7 @@ its complexity.
 
 ## Correctness
 
-105 tests, about 20 seconds:
+Run the full suite:
 ```powershell
 .venv\Scripts\python -m unittest discover -s tests -t .
 ```
@@ -168,6 +174,7 @@ its complexity.
 | `test_no_libraries.py` | reads `engine/`, `app/` and `perf/` as syntax trees and fails on `heapq`, `deque`, `sorted()`, `.sort()`, `bisect` or `networkx` |
 | `test_network.py` | the 500-person network: reproducible, connected except Leo, and the demo answers identical to the 24-person core's |
 | `test_db_loading.py` | the graph read from SQLite equals the seed file |
+| `test_personal.py` | CSV validation and deduplication, contributor provenance, personal routes and search |
 
 [`docs/demo-verification.md`](docs/demo-verification.md) works the three demo
 cases by hand, including the engine's step-by-step Dijkstra trace.

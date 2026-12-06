@@ -23,6 +23,50 @@ EDGES = (
 
 
 class TestPersonalNetwork(unittest.TestCase):
+    def test_personal_search_normalizes_and_ranks_company_matches(self):
+        profiles = ["Coca-Cola HBC", "The Coca-Cola Company", "Coca Cola", "Coca–Cola CCI"]
+        owner = self.api("POST", "profiles", 201, json={"name": "Owner"})["id"]
+        for index, company in enumerate(profiles):
+            self.api("POST", "profiles", 201, json={
+                "name": f"Synthetic {index}", "company": company, "position": "Front-End Engineer",
+            })
+        report = self.api("GET", f"search?source={owner}&q=%20COCA...%20COLA%20")
+        names = [result["person"]["company"] for result in report["results"]]
+        self.assertEqual(names[0], "Coca Cola")
+        self.assertCountEqual(names[1:3], ["Coca-Cola HBC", "Coca–Cola CCI"])
+        self.assertEqual(names[-1], "The Coca-Cola Company")
+        self.assertEqual(self.api("GET", f"search?source={owner}&q=front%20end")["total"], 4)
+
+    def test_sequential_contributor_imports_preserve_every_owner(self):
+        def add(name):
+            return self.api("POST", "profiles", 201, json={
+                "name": name, "profile_url": f"https://example.test/{name}",
+            })["id"]
+
+        primary = add("Primary")
+        contributors = [add(f"Contributor{i}") for i in range(4)]
+
+        def upload(owner, rows):
+            draft = {"kind": "linkedin", "dataset": "same-label", "owner_id": owner,
+                     "people_csv": "First Name,URL\n" + rows}
+            self.confirm(draft, self.preview(draft))
+
+        upload(primary, "".join(f"Contributor{i},https://example.test/Contributor{i}\n" for i in range(4)))
+        seen = {primary}
+        for index, owner in enumerate(contributors):
+            upload(owner, f"Shared,https://example.test/shared\nContact{index},https://example.test/contact{index}\n")
+            seen.add(owner)
+            state = self.api("GET", "manage")
+            self.assertEqual(state["owner_id"], primary)
+            self.assertEqual({i for row in state["evidence"] for i in row.get("contributor_ids", [])}, seen)
+        shared = [p for p in state["profiles"] if p["name"] == "Shared"]
+        self.assertEqual(len(shared), 1)
+        for owner in contributors:
+            route = self.api("GET", f"routes?source={owner}&target={shared[0]['id']}")
+            self.assertEqual(route["shortest"]["hops"], 1)
+        route = self.api("GET", f"routes?source={primary}&target={shared[0]['id']}")
+        self.assertEqual(route["shortest"]["hops"], 2)
+
     def setUp(self):
         tmp = TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -64,9 +108,11 @@ class TestPersonalNetwork(unittest.TestCase):
         self.assertEqual([node["name"] for node in graph["nodes"]], ["서윤", "Alex Kim", "Alex Kim", "Sam Lee"])
         routes = self.api("GET", "routes?source=1&target=2")
         self.assertEqual(routes["shortest"]["hops"], 1)
-        self.assertEqual(routes["strongest"]["hops"], 2)
-        self.assertEqual(routes["strongest"]["cost"], 4)
-        self.assertEqual(len(routes["alternatives"]), 2)
+        self.assertEqual(routes["shortest"]["cost"], 1)
+        self.assertIsNone(routes["strongest"])
+        self.assertNotIn("dijkstra", routes["timings_ms"])
+        self.assertEqual([r["hops"] for r in routes["alternatives"]], [2])
+        self.assertEqual([r["hops"] for r in routes["dfs"]["routes"]], [1, 2])
         self.assertFalse(self.api("GET", "routes?source=1&target=4")["reachable"])
         self.assertEqual(len(self.api("GET", "people?q=Alex")), 2)
         self.assertEqual(self.api("GET", "people?q=서")[0]["name"], "서윤")
@@ -103,6 +149,8 @@ class TestPersonalNetwork(unittest.TestCase):
     def test_merge_identifiers_conflicts_and_provenance(self):
         draft = self.custom()
         self.confirm(draft, self.preview(draft))
+        with self.app.state.personal.connect(write=True) as conn:
+            conn.execute("UPDATE relationships SET strength = 9, estimated = 0 WHERE source = 2 AND target = 3")
         same_dataset = self.preview(draft)
         self.assertEqual(len(same_dataset["duplicate_candidates"]), 4)
         self.confirm(draft, same_dataset)
@@ -130,7 +178,7 @@ class TestPersonalNetwork(unittest.TestCase):
         self.assertEqual(self.api("GET", "manage"), saved)
 
     def test_invalid_preview_cancel_and_stale_confirmation(self):
-        invalid = self.custom(edges_csv="source_id,target_id,relationship_strength\n1,99,4\n1,2,11\n")
+        invalid = self.custom(edges_csv="source_id,target_id\n1,99\n1,1\n")
         report = self.preview(invalid)
         self.assertEqual(len(report["errors"]), 2)
         self.assertEqual(report["invalid_rows"], 2)
@@ -167,14 +215,13 @@ class TestPersonalNetwork(unittest.TestCase):
         b = self.api("POST", "profiles", 201, json={"name": "Same name"})["id"]
         self.api("PUT", f"profiles/{a}", json={"name": "New name", "position": "Analyst"})
         self.api("PUT", f"owner/{a}")
-        edge = {"source": a, "target": b, "strength": 9}
+        edge = {"source": a, "target": b}
         self.api("POST", "relationships", 422, json=edge | {"target": 999})
         self.api("POST", "relationships", 422, json=edge | {"target": a})
-        self.api("POST", "relationships", 422, json=edge | {"strength": 0})
         self.api("POST", "relationships", 201, json=edge)
         self.api("POST", "relationships", 409, json=edge)
-        self.api("PUT", "relationships", json=edge | {"strength": 3})
-        self.assertEqual(self.api("GET", "graph")["edges"][0]["cost"], 8)
+        self.api("PUT", "relationships", 405, json=edge)
+        self.assertEqual(self.api("GET", "graph")["edges"][0]["cost"], 1)
         self.api("DELETE", f"relationships/{b}/{a}")
         self.assertEqual(self.api("GET", "graph")["stats"]["components"], 2)
         self.api("POST", "relationships", 201, json=edge)

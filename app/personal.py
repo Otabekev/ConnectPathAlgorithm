@@ -2,17 +2,35 @@
 from contextlib import contextmanager
 from pathlib import Path
 import sqlite3
+import unicodedata
 
 from app.import_csv import DEFAULT_STRENGTH, parse_import
-from app.network import NetworkService
+from app.network import NetworkService, _timed
+from engine.bfs import bfs, bfs_route
 from engine.db import get_connection
-from engine.dfs import connected_components
-from engine.graph import Graph, Person
-from engine.paths import edge_key
+from engine.dfs import connected_components, dfs_routes
+from engine.graph import COST_BASE, Graph, Person
+from engine.merge_sort import merge_sort
+from engine.paths import edge_key, make_route, rank_routes, reconstruct_path
 
 ROOT = Path(__file__).resolve().parents[1]
 PERSONAL_DB = ROOT / "private_network" / "network.db"
 SCHEMA = (ROOT / "data" / "personal.sql").read_text(encoding="utf-8")
+
+
+def _search_key(value):
+    text = unicodedata.normalize("NFKC", value or "").casefold()
+    return " ".join("".join(c if c.isalnum() or unicodedata.category(c).startswith("M") else " "
+                            for c in text).split())
+
+
+def _match_rank(value, query):
+    text = _search_key(value)
+    if text == query:
+        return 0
+    if text.startswith(query):
+        return 1
+    return 2 if query in text else 3
 
 
 class PersonalStore:
@@ -40,7 +58,7 @@ class PersonalStore:
             for row in conn.execute("SELECT * FROM profiles ORDER BY id"):
                 graph.add_person(Person(row["id"], row["name"], row["position"], row["company"]))
             for row in conn.execute("SELECT * FROM relationships ORDER BY source, target"):
-                graph.add_connection(row["source"], row["target"], row["strength"])
+                graph.add_connection(row["source"], row["target"], COST_BASE - 1)
         return PersonalNetwork(graph, owner)
 
 
@@ -48,6 +66,51 @@ class PersonalNetwork(NetworkService):
     def __init__(self, graph, owner):
         super().__init__(graph)
         self.default_source_id = owner
+
+    def route_out(self, route):
+        result = super().route_out(route)
+        if result is not None:
+            result["average_strength"] = None
+        return result
+
+    def routes(self, source, target, k, max_hops, max_routes):
+        src, dst = self.require(source), self.require(target)
+        shortest, t_bfs = _timed(bfs_route, self.graph, source, target)
+        explored, t_dfs = _timed(dfs_routes, self.graph, source, target, max_hops, max_routes)
+        ranked, t_sort = _timed(rank_routes, explored)
+        alternatives = [route for route in ranked if shortest and route.path != shortest.path][:k]
+        return {
+            "source": self.person_out(source), "target": self.person_out(target),
+            "reachable": shortest is not None,
+            "message": ("Shortest route by number of known connections." if shortest else
+                        f"No known route between {src.name} and {dst.name}."),
+            "shortest": self.route_out(shortest), "strongest": None, "same_route": False,
+            "alternatives": [self.route_out(route) for route in alternatives],
+            "dfs": {"max_hops": max_hops, "max_routes": max_routes, "found": len(explored),
+                    "truncated": len(explored) >= max_routes,
+                    "routes": [self.route_out(route) for route in ranked]},
+            "timings_ms": {"bfs": t_bfs, "dfs": t_dfs, "merge_sort": t_sort},
+        }
+
+    def search(self, source, query):
+        self.require(source)
+        hops, prev = bfs(self.graph, source)
+        q = _search_key(query)
+        scores = ((min(_match_rank(p.company, q), _match_rank(p.title, q)), p)
+                  for p in self.graph.people.values() if q and p.id != source)
+        matches = merge_sort(((rank, p) for rank, p in scores if rank < 3),
+                             key=lambda item: (item[0], hops.get(item[1].id, float("inf")),
+                                               item[1].name.casefold(), item[1].id))
+        results = []
+        for rank, (_, person) in enumerate(matches, 1):
+            path = reconstruct_path(prev, source, person.id)
+            distance = hops.get(person.id)
+            results.append({"rank": rank, "person": self.person_out(person.id), "hops": distance,
+                            "cost": distance, "reachable": path is not None,
+                            "route": self.route_out(make_route(self.graph, path)) if path else None})
+        return {"source": self.person_out(source), "query": query, "total": len(results),
+                "reachable": sum(r["reachable"] for r in results), "results": results,
+                "timings_ms": {}}
 
     def network(self, source=None):
         source = self.default_source_id if source is None else source
@@ -69,17 +132,17 @@ def require_person(conn, person_id):
         raise ValueError(f"Unknown person {person_id}")
 
 
-def add_evidence(conn, a, b, strength, estimated, origin, date=None):
+def add_evidence(conn, a, b, origin, date=None, contributor=None):
     a, b = edge_key(a, b)
     existing = conn.execute(
-        "SELECT strength, estimated FROM relationships WHERE source = ? AND target = ?", (a, b)
+        "SELECT 1 FROM relationships WHERE source = ? AND target = ?", (a, b)
     ).fetchone()
     if existing is None:
-        conn.execute("INSERT INTO relationships VALUES (?, ?, ?, ?)", (a, b, strength, estimated))
-    elif existing["estimated"] and not estimated:
-        conn.execute("UPDATE relationships SET strength = ?, estimated = 0 WHERE source = ? AND target = ?",
-                     (strength, a, b))
+        conn.execute("INSERT INTO relationships VALUES (?, ?, ?, 1)", (a, b, DEFAULT_STRENGTH))
     conn.execute("INSERT OR IGNORE INTO evidence VALUES (?, ?, ?, ?)", (a, b, origin, date))
+    if contributor is not None:
+        conn.execute("INSERT OR IGNORE INTO evidence_contributors VALUES (?, ?, ?, ?)",
+                     (a, b, origin, contributor))
     if date:
         conn.execute("UPDATE evidence SET connected_on = COALESCE(connected_on, ?) "
                      "WHERE source = ? AND target = ? AND origin = ?", (date, a, b, origin))
@@ -133,7 +196,7 @@ def merge_import(conn, kind, dataset, people_csv, edges_csv, owner_key, owner_id
         if owner_id is None:
             errors.append("Select the account owner's profile before importing LinkedIn connections")
         else:
-            conn.execute("UPDATE settings SET owner_id = ?", (owner_id,))
+            conn.execute("UPDATE settings SET owner_id = COALESCE(owner_id, ?)", (owner_id,))
             for key, person in resolved.items():
                 if person == owner_id:
                     conflicts.append(f"People row {key}: skipped self-connection")
@@ -144,19 +207,17 @@ def merge_import(conn, kind, dataset, people_csv, edges_csv, owner_key, owner_id
             conn.execute("UPDATE settings SET owner_id = ?", (resolved[owner_key],))
     known = []
     if linkedin and owner_id is not None:
-        known.extend((owner_id, person, DEFAULT_STRENGTH, False, key, dates[key])
+        known.extend((owner_id, person, dates[key])
                      for key, person in resolved.items() if person != owner_id)
-    for a, b, strength, explicit, row in edges:
+    for a, b, row in edges:
         if a not in resolved or b not in resolved or resolved[a] == resolved[b]:
             errors.append(f"Relationships row {row}: endpoints must resolve to distinct valid profiles")
         else:
-            known.append((resolved[a], resolved[b], strength, explicit, row, None))
-    for a, b, strength, explicit, row, date in known:
-        existing = add_evidence(conn, a, b, strength, not explicit, origin, date)
+            known.append((resolved[a], resolved[b], None))
+    for a, b, date in known:
+        existing = add_evidence(conn, a, b, origin, date, contributor=owner_id if linkedin else None)
         if existing is not None:
             duplicate_edges += 1
-            if explicit and not existing["estimated"] and existing["strength"] != strength:
-                conflicts.append(f"Relationships row {row}: kept saved strength")
     return {"valid_profiles": len(resolved), "valid_relationships": len(known),
             "duplicate_candidates": duplicates, "duplicate_relationships": duplicate_edges,
             "missing": missing,
