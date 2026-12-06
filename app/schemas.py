@@ -67,6 +67,9 @@ class GraphStats(BaseModel):
     connections: int
     companies: int
     default_source_id: int | None    # the profile named "You", if present
+    direct: int | None = None
+    indirect: int | None = None
+    components: int | None = None
 
 
 class GraphNodeOut(PersonOut):

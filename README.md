@@ -1,5 +1,168 @@
 # ConnectPath
 
+## Quick start (Windows CMD)
+
+Use Python 3.10 or newer. Open Command Prompt in the repository root.
+
+On a fresh checkout, create the environment and install dependencies:
+
+```bat
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+Start ConnectPath:
+
+```bat
+.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log
+```
+
+FastAPI serves both the API and the browser frontend. Open
+[Demo Network](http://127.0.0.1:8000/) or
+[My Network](http://127.0.0.1:8000/personal). Cytoscape.js ships in the repository.
+On first launch, the server seeds the fictional `connectpath.db` if needed.
+New accounts get separate graphs under `private_network/`. The launch command
+turns off HTTP access logging so personal search queries do not appear in
+the terminal.
+
+## My Network and collaborative forks
+
+ConnectPath is a standalone algorithms-course prototype for permission-based
+network sharing. LinkedIn provides a downloadable CSV to its users. ConnectPath
+processes that file on the local server and has no OAuth, scraping, account
+verification, or live LinkedIn integration.
+
+1. Open **My Network** from the demo home page. Sign up with your name, email,
+   LinkedIn profile URL, and a password of at least 12 characters. Use your
+   email and password on subsequent visits. **Log Out** ends the browser session.
+2. Under **Import CSV**, select **LinkedIn connections**, choose the exporting
+   profile and the CSV, then preview and confirm. Select the sharing checkbox
+   only when importing your own export and you are authorized to share its
+   eligible contacts. Custom CSV and manually entered relationships are
+   available for private analysis.
+3. Select a known connection in the graph or its search results. ConnectPath
+   matches normalized LinkedIn profile URLs. For a registered URL, obtain the
+   confirmation code directly from that account holder (under **Account**) and
+   enter it in the profile card. **Request Network Fork** adds a pending entry
+   in **Fork Requests → Sent requests**.
+4. The recipient opens **Fork Requests → Incoming requests**, reviews the
+   requester and scope, confirms authorization, and chooses **Approve** or
+   **Decline**. Approval copies eligible contacts from the recipient's
+   shareable exports. The original network stays with the contributor.
+5. Open **Contributors** to see the contact count, synchronization status and
+   last synchronization time. **View Hub** expands the approved fork and
+   highlights its connections. Clicking that hub in the graph does the same.
+   An authorized update to the contributor's export automatically updates
+   approved networks. **Sync Network** checks for an update on demand.
+6. A contributor can use **Fork Requests → Incoming requests → Revoke access**
+   on an approved request. The request becomes **Revoked** and the recipient
+   loses the data backed solely by that grant. A new request needs fresh approval.
+
+### Repeat a fork without resetting the database
+
+After rehearsal, A opens **Contributors → Remove Fork** for B and confirms.
+A's graph drops the data supported solely by that fork and recalculates the
+counts and connection degrees. B's account, export, and graph remain available.
+For the next run, A can open B's profile and send another request, or use **Fork
+Requests → Sent requests → Request Again** on the removed fork. B approves the
+new request from **Incoming requests**.
+
+On **Contributors**, use **Manual contributor imports → Remove Import** to
+remove one manually imported LinkedIn dataset. The list distinguishes exports
+by contributor and dataset label. Other imports, approved forks, and your own
+LinkedIn export remain available. You can reimport the original CSV later.
+Older imports with no recorded contributing profile may need to be managed as
+individual relationships because their source cannot be identified reliably.
+
+My Network uses the Connection Hubs layout. Collapsed forked hubs show a
+limited preview and report visible and total contact counts. Expanded forked
+hubs show all contacts allowed by the active category and degree filters.
+Search by name, company, or position. Professional categories are inferred
+from saved job titles at display time. Existing imports are classified
+without reimporting them. The route panel shows the BFS shortest path,
+bounded DFS alternatives ranked by merge sort, and algorithm timings.
+
+### Account storage and sharing limits
+
+- SQLite stores accounts, hashed session tokens, confirmed account links and fork
+  permissions in `private_network/network.accounts/accounts.db`. Werkzeug hashes
+  passwords with scrypt. Session cookies expire after 14 days and are scoped to
+  personal mode. The personal site and APIs require local same-origin access.
+- Each account has an independent SQLite graph database in the same ignored
+  directory. The existing schema stores profiles, relationships and provenance.
+  Additional tables store eligible source contacts, the export version and the
+  version applied to each approved fork. Revocations are recorded in the account
+  database alongside requester removals. Per-fork provenance lets the app
+  remove a shared copy while keeping independent imports and other approved forks.
+  Each graph merge or removal runs in one transaction. Existing account stores
+  are upgraded in place. Stop the server and back up the ignored
+  `private_network` directory before upgrading an existing installation.
+- The older `private_network/network.db` is kept in place. Existing data has no
+  automatic account assignment. Import a source file again under the desired
+  account to use it there. Account creation does not migrate the legacy database.
+- A confirmation code establishes an association between ConnectPath profiles.
+  LinkedIn ownership and email addresses are self-reported. Shareable contacts
+  need a normalizable LinkedIn profile URL. Sharing copies names, companies,
+  positions and profile URLs. Imported email addresses, connection dates,
+  credentials and previously received forks are excluded.
+- Synchronization adds contacts from subsequent shareable exports. A missing
+  row in an updated CSV does not remove a previously shared contact. Revoking
+  the grant removes its graph data and prevents future synchronization. The app
+  cannot recall data the requester saved elsewhere. Older installs tracked
+  relationship sources but not the source of fields on overlapping profiles.
+  Upgrades preserve independently evidenced legacy profiles and their existing
+  fields, which cannot be attributed retroactively.
+- A profile needs a usable LinkedIn `/in/` URL for account matching and sharing.
+  Rows without URLs can still be imported privately. Reimporting the exact file
+  for the same contributing profile reuses unidentified rows. Changed exports
+  with missing URLs cannot be reliably deduplicated.
+
+### Test with your own exports
+
+1. Start the local server from the repository root. Open
+   `http://127.0.0.1:8000/personal` in two different browsers or two separate
+   browser profiles on that computer. Both sessions should use the same server.
+2. Register your own ConnectPath accounts with your actual LinkedIn profile URLs.
+   In each account, open **My Network → Import CSV**, select **LinkedIn
+   connections**, and choose the exporting profile and its `Connections.csv`.
+   B should mark B's own export shareable if authorized. A only needs to mark
+   A's export shareable if A also wants to contribute. Preview and confirm.
+3. Previously collected exports can be imported under the actual contributing
+   professional's profile. Create that profile with the **People and account
+   owner** controls if needed, choose it as the contributor, and leave the
+   sharing checkbox clear. The graph can show these existing hubs alongside
+   approved forks. Keep the original exports and the local database private.
+4. For the presentation, pick an existing known connection between A and B
+   and identify one authorized contact from B's export who has a profile URL
+   and is absent from A's graph. If B's row in A's export has a blank URL,
+   update the existing profile with the correct URL after confirming the
+   identity directly. Account matching never guesses from names.
+5. In B's browser, open **Account** and give the confirmation code directly
+   to A. In A's graph, open B's profile and enter the code. Confirm the
+   card displays **ConnectPath member**. Prepare both sessions before presenting.
+
+### Two- to three-minute classroom walkthrough
+
+1. In A, show **My Network** with A as the starting profile. Note the people,
+   connections, and reachable counts. Open B's card and select **Request Network
+   Fork**. Point out the pending state.
+2. In B, show the original counts briefly. Open **Fork Requests → Incoming
+   requests**, confirm authorization, and approve A's request.
+3. In A, return to **My Network** and compare the counts. Open **Contributors
+   → View Hub** and show B's shared-contact count and hub.
+4. In A's graph search, find the prepared contact by name or company, open the
+   profile, and select **Route to here**. Show the BFS route through B and the
+   degree from A. Available DFS alternatives and timings appear in the route
+   results. Return to B's **My Network** to confirm its counts are unchanged.
+5. After presenting, optionally test **Revoke access** in B's incoming
+   requests. In A, check that B's approved contributor entry disappears and
+   the fork-only contact and route are unavailable. Independently imported
+   relationships remain. Restart the server from the same repo and log back in
+   to verify the saved networks and request history.
+
+See [DEMO_GUIDE.md](DEMO_GUIDE.md) for the original network demonstrations and
+[ALGORITHM_GUIDE.md](ALGORITHM_GUIDE.md) for the algorithms.
+
 **Find the best way to reach a professional through mutual contacts.**
 
 ConnectPath is a LinkedIn-inspired web app for an algorithms course. Pick a
@@ -25,47 +188,13 @@ more than one meaning, so the app answers several questions:
 [Correctness](#correctness)). Libraries are used only for plumbing: FastAPI for
 the web server, SQLite for storage, Cytoscape.js for drawing the graph.
 
-The network is fictional: 500 profiles for the demo (a hand-made 24-person core
+The demo network is fictional: 500 profiles for the demo (a hand-made 24-person core
 plus 476 generated people), and larger generated ones for the performance experiments. It is not real LinkedIn data, and strengths are
 illustrative.
 
 ---
 
-## Quick start (Windows)
-
-Needs Python 3.10 or newer (tested on 3.12).
-
-```powershell
-git clone https://github.com/Otabekev/ConnectPathAlgorithm.git
-```
-```powershell
-cd ConnectPathAlgorithm; python -m venv .venv
-```
-```powershell
-.venv\Scripts\python -m pip install -r requirements.txt
-```
-```powershell
-.venv\Scripts\python -m uvicorn app.main:app
-```
-
-Open **http://127.0.0.1:8000**. On first start the server builds the database
-(`connectpath.db`) by itself. (If you ran an older version, run `load_seed.py` once.) Everything runs offline:
-Cytoscape.js is included in `frontend/vendor/`.
-
-Other entry points:
-
-| Command | What it does |
-|---|---|
-| `.venv\Scripts\python -m unittest discover -s tests -t .` | all tests (about 20 s) |
-| `.venv\Scripts\python demo.py` | the three demo cases in the terminal, no browser |
-| `.venv\Scripts\python load_seed.py` | rebuild the database from the seed file |
-| `.venv\Scripts\python -m perf.benchmark` | re-run the performance experiments (about 3 min) |
-| http://127.0.0.1:8000/docs | interactive API documentation |
-| http://127.0.0.1:8000/performance | performance results with charts |
-
----
-
-## Using the app
+## Using Demo Network
 
 - **Demo cases** (top row): one click each for the three presentation cases.
   1. The shortest route to Tim Park (BFS).
@@ -74,7 +203,7 @@ Other entry points:
 - **Find a route:** choose *Start from* and *Reach* (type a name and press Enter).
   You see the shortest route (BFS, **blue dashed**), the strongest route (Dijkstra,
   **orange**), the top-K alternatives (Yen's; click one to show it in **purple**),
-  every DFS route within the hop limit, and how long each algorithm took.
+  DFS routes within the selected hop and result limits, and algorithm timings.
 - **Search role or company:** everyone matching a job title or company, ranked by
   route cost, then hops, then name. People with no route are listed last, not dropped.
 - **The graph:** people are arranged in **rings by BFS distance** from the start
@@ -82,8 +211,9 @@ Other entry points:
   lines are stronger relationships. Click a person for their profile, then
   *Route to here* or *Start from here*.
 
-The browser only displays results. Every route, ranking and ordering, including
-the ring levels, is computed by the Python engine and fetched from the API.
+The Python engine computes routes, ranked route search results, and BFS hop
+levels. The browser handles graph layout, visual filters, and graph-search
+matching.
 
 ---
 
@@ -102,38 +232,40 @@ the ring levels, is computed by the Python engine and fetched from the API.
 ```
 
 The graph is read from SQLite once at startup and kept in memory, so each request
-runs the algorithms directly on it. `engine/db.py` is the only file that knows
-the database is SQLite; switching to PostgreSQL would change only that file.
+runs the algorithms directly on it. Account-mode graphs are rebuilt from the signed-in user's SQLite database so each request uses current relationships and search indexes.
 
-### The engine, file by file
+### Algorithms and source files
 
-| File | What it is | Complexity |
+| Algorithm or structure | Source | Current use |
 |---|---|---|
-| `linked_queue.py` | FIFO queue on a singly linked list | O(1) enqueue/dequeue |
-| `stack.py` | LIFO stack on a dynamic array | O(1) push/pop |
-| `min_heap.py` | Binary min-heap priority queue (array, sift up/down) | O(log n) push/pop |
-| `bst.py` | Binary search tree: name index, pruned prefix search, all iterative | O(log n) average, O(n) worst |
-| `merge_sort.py` | Stable merge sort | O(n log n) |
-| `graph.py` | Adjacency-map graph; edge cost = 11 − strength | O(V + E) memory |
-| `bfs.py` | Fewest-hops route | O(V + E) |
-| `dijkstra.py` | Lowest-cost route, with lazy deletion | O((V + E) log V) |
-| `yen.py` | K cheapest loopless routes | O(K · L · (V + E) log V) |
-| `dfs.py` | Every route within a hop limit | O(b^d) |
-| `search.py` | Name search (BST) and ranked title/company search | O((V + E) log V + m log m) |
-| `paths.py` | Route type, path reconstruction, route ranking | — |
-| `db.py` | Database access (plumbing) | — |
+| Breadth-first search and linked queue | [`engine/bfs.py`](engine/bfs.py), [`engine/linked_queue.py`](engine/linked_queue.py) | Fewest-hop paths, connection degrees, and reachability in both views |
+| Iterative depth-first search and stack | [`engine/dfs.py`](engine/dfs.py), [`engine/stack.py`](engine/stack.py) | Bounded simple-route enumeration in both views and connected component counts in My Network |
+| Dijkstra and binary min-heap | [`engine/dijkstra.py`](engine/dijkstra.py), [`engine/min_heap.py`](engine/min_heap.py) | Lowest-cost demo routes using cost `11 - strength` |
+| Yen’s K-shortest loopless paths | [`engine/yen.py`](engine/yen.py) | Ranked weighted route alternatives in Demo Network |
+| Binary search tree and name index | [`engine/bst.py`](engine/bst.py), [`engine/search.py`](engine/search.py) | Name-prefix lookup in both views |
+| Stable merge sort and route reconstruction | [`engine/merge_sort.py`](engine/merge_sort.py), [`engine/paths.py`](engine/paths.py) | Route and search ranking, with predecessor-based path reconstruction |
+| Ranked company and position search | [`engine/search.py`](engine/search.py), [`app/personal.py`](app/personal.py) | Demo ranks by weighted cost, hops and name. My Network ranks by match quality, BFS hops and name |
+| Undirected adjacency-map graph | [`engine/graph.py`](engine/graph.py) | Weighted demo edges and unit-cost personal edges |
+| CSV identity matching and contributor provenance | [`app/import_csv.py`](app/import_csv.py), [`app/personal.py`](app/personal.py), [`app/forks.py`](app/forks.py) | Transactional imports, deduplication, permissioned synchronization and source-specific removal |
+| Title classification and hub presentation | [`frontend/graph.js`](frontend/graph.js) | Keyword categories, visibility filters, and rendering of collapsed and expanded hubs |
 
-Every file opens with a docstring explaining the idea, why it is correct, and
-its complexity.
+[ALGORITHM_GUIDE.md](ALGORITHM_GUIDE.md) contains worked examples and complexity
+analysis.
 
 ---
 
 ## Correctness
 
-105 tests, about 20 seconds:
-```powershell
-.venv\Scripts\python -m unittest discover -s tests -t .
+From the repository root in Windows CMD, run the Python and browser-logic
+suites. The JavaScript tests use Node.js and its built-in test runner.
+Node.js is only needed for these tests.
+
+```bat
+.venv\Scripts\python.exe -m unittest discover -s tests -t .
+node --test tests\test_hub_overview.cjs tests\test_professional_categories.cjs
 ```
+
+The HTTP and account tests use temporary databases and synthetic datasets.
 
 | File | What it checks |
 |---|---|
@@ -147,6 +279,10 @@ its complexity.
 | `test_no_libraries.py` | reads `engine/`, `app/` and `perf/` as syntax trees and fails on `heapq`, `deque`, `sorted()`, `.sort()`, `bisect` or `networkx` |
 | `test_network.py` | the 500-person network: reproducible, connected except Leo, and the demo answers identical to the 24-person core's |
 | `test_db_loading.py` | the graph read from SQLite equals the seed file |
+| `test_forking.py` | independent sessions, account linking, fork permissions, merging, synchronization, revocation, restart persistence and onward-sharing isolation |
+| `test_personal.py` | CSV validation and deduplication, contributor provenance, personal routes and search |
+| `test_hub_overview.cjs` | fork visibility, spacing, highlighting, filters, and collapse in a 1,200-profile graph |
+| `test_professional_categories.cjs` | title classification, overlapping categories, and Demo Network categories |
 
 [`docs/demo-verification.md`](docs/demo-verification.md) works the three demo
 cases by hand, including the engine's step-by-step Dijkstra trace.
@@ -187,6 +323,9 @@ $env:CONNECTPATH_DB = "data\generated_5000.db"; .venv\Scripts\python -m uvicorn 
 
 ## API
 
+These are the public Demo Network endpoints. My Network uses authenticated
+`/personal/api/` endpoints. See the [interactive API docs](http://127.0.0.1:8000/docs) for route definitions.
+
 | Endpoint | Returns | Uses |
 |---|---|---|
 | `GET /api/people?q=ti&limit=10` | people whose name starts with `q`, alphabetical | BST |
@@ -216,7 +355,8 @@ exponentially with it.
 | `load_seed.py`, `demo.py` | rebuild the database; terminal demo |
 | `CONNECTPATH_TODO.md` | the project plan with time estimates |
 
-Configuration: `CONNECTPATH_DB` points the app at a different database file.
+`CONNECTPATH_DB` overrides the fictional demo database path. Personal account
+files are stored separately under `private_network/`.
 
 ---
 
@@ -224,4 +364,4 @@ Configuration: `CONNECTPATH_DB` points the app at a different database file.
 
 - Graph drawing: [Cytoscape.js](https://js.cytoscape.org/) 3.30.4, MIT license
   (`frontend/vendor/cytoscape.LICENSE.txt`).
-- Developed with AI assistance (Claude), which the course permits for this project.
+- Developed with AI assistance. See [ALGORITHM_GUIDE.md](ALGORITHM_GUIDE.md).

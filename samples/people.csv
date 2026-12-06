@@ -1,0 +1,6 @@
+person_id,name,company,position,profile_url
+1,서윤 Kim,Campus Lab,Research Assistant,https://example.test/profiles/seoyun
+2,Alex Kim,Northwind,Software Engineer,https://example.test/profiles/alex
+3,Sam Lee,Campus Lab,Data Engineer,
+4,Chris Park,Northwind,Recruiter,
+5,Jordan Cho,Northwind,Designer,

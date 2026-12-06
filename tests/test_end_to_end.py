@@ -14,6 +14,7 @@ a search result's cost equals the strongest route to that person; each
 profile's degree matches the edges in /api/graph.
 """
 import http.client
+import http.cookiejar
 import json
 import os
 import re
@@ -49,23 +50,30 @@ class TestEndToEnd(unittest.TestCase):
         cls.log = open(cls.log_path, "w", encoding="utf-8")
         port = free_port()
         cls.base = f"http://127.0.0.1:{port}"
+        server = (
+            "import sys, uvicorn; from pathlib import Path; from app.main import create_app; "
+            "uvicorn.run(create_app(personal_path=Path(sys.argv[1])), "
+            "host='127.0.0.1', port=int(sys.argv[2]))"
+        )
         cls.proc = subprocess.Popen(
-            [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", str(port)],
+            [sys.executable, "-c", server, str(tmp / "personal.db"), str(port)],
             cwd=ROOT, env=dict(os.environ, CONNECTPATH_DB=str(cls.db)),
             stdout=cls.log, stderr=subprocess.STDOUT,
         )
         deadline = time.time() + 30
         while True:
             if cls.proc.poll() is not None:
+                log = cls.server_log()
                 cls._stop()
-                raise RuntimeError("server exited during startup:\n" + cls.server_log())
+                raise RuntimeError("server exited during startup:\n" + log)
             try:
                 urllib.request.urlopen(cls.base + "/health", timeout=1).close()
                 break
             except OSError:
                 if time.time() > deadline:
+                    log = cls.server_log()
                     cls._stop()
-                    raise RuntimeError("server did not start in 30 s:\n" + cls.server_log())
+                    raise RuntimeError("server did not start in 30 s:\n" + log)
                 time.sleep(0.2)
 
     @classmethod
@@ -136,6 +144,47 @@ class TestEndToEnd(unittest.TestCase):
             status, _, body = self.get(asset)
             self.assertEqual(status, 200, asset)
             self.assertGreater(len(body), 1000, asset)
+
+    def test_personal_import_and_analysis_over_http(self):
+        opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+
+        def get(path):
+            with opener.open(self.base + path, timeout=10) as response:
+                return response.read()
+
+        def post(path, data):
+            request = urllib.request.Request(
+                self.base + "/personal/api/" + path, data=json.dumps(data).encode(),
+                headers={"Content-Type": "application/json", "Origin": self.base},
+            )
+            with opener.open(request, timeout=10) as response:
+                return json.load(response)
+
+        post("account/register", {
+            "name": "Synthetic owner", "email": "owner@example.test",
+            "linkedin_url": "https://www.linkedin.com/in/synthetic-owner",
+            "password": "Classroom password", "password_confirmation": "Classroom password",
+        })
+        self.assertIn(b"Preview import", get("/personal"))
+        draft = {
+            "kind": "custom", "dataset": "classroom-http", "owner_key": "1",
+            "people_csv": (ROOT / "samples" / "people.csv").read_text(encoding="utf-8").replace(
+                "https://example.test/profiles/seoyun", "https://www.linkedin.com/in/synthetic-owner"),
+            "edges_csv": (ROOT / "samples" / "connections.csv").read_text(encoding="utf-8"),
+        }
+        preview = post("import/preview", draft)
+        self.assertEqual(preview["valid_profiles"], 5)
+        self.assertEqual(preview["valid_relationships"], 4)
+        self.assertEqual(preview["errors"], [])
+        self.assertEqual(json.loads(get("/personal/api/graph"))["stats"]["people"], 1)
+        post("import/confirm", draft | {"token": preview["token"]})
+        graph = json.loads(get("/personal/api/graph"))
+        self.assertEqual(graph["stats"]["components"], 2)
+        self.assertEqual(graph["stats"]["indirect"], 1)
+        personal_routes = json.loads(get("/personal/api/routes?source=1&target=2"))
+        self.assertIsNone(personal_routes["strongest"])
+        self.assertEqual(personal_routes["shortest"]["hops"], 1)
+        self.assertEqual(self.get_json("/api/graph")["stats"]["people"], 500)
 
     def test_route_workflow_like_the_page(self):
         graph = self.get_json("/api/graph")

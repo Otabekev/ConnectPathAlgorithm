@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>ConnectPath account</title>
+  <link rel="stylesheet" href="/static/styles.css?v=0.19">
+</head>
+<body class="personal-mode">
+  <main class="card account-shell">
+    <h1>ConnectPath</h1>
+    <p><a href="/">Explore the demo network</a></p>
+    <div class="tabs" aria-label="Account access">
+      <button id="login-tab" type="button" aria-pressed="true">Log in</button>
+      <button id="register-tab" type="button" aria-pressed="false">Sign up</button>
+    </div>
+    <form id="login" class="account-form">
+      <label>Email <input name="email" type="email" maxlength="254" autocomplete="username" required></label>
+      <label>Password <input name="password" type="password" autocomplete="current-password" maxlength="256" required></label>
+      <button class="primary">Log in</button>
+    </form>
+    <form id="register" class="account-form" hidden>
+      <label>Full name <input name="name" autocomplete="name" maxlength="200" required></label>
+      <label>Email <input name="email" type="email" maxlength="254" autocomplete="username" required></label>
+      <label>LinkedIn profile URL <input name="linkedin_url" type="url" maxlength="2048" required></label>
+      <p class="hint">The profile URL is self-reported. Connections confirm an association using a code you share directly.</p>
+      <label>Password <input name="password" type="password" minlength="12" maxlength="256" autocomplete="new-password" required></label>
+      <label>Confirm password <input name="password_confirmation" type="password" minlength="12" maxlength="256" autocomplete="new-password" required></label>
+      <button class="primary">Sign up</button>
+    </form>
+    <p id="account-status" role="status"></p>
+  </main>
+  <script src="/static/sign-in.js?v=0.19"></script>
+</body>
+</html>

@@ -20,6 +20,8 @@ router = APIRouter(prefix="/api")
 
 
 def get_network(request: Request) -> NetworkService:
+    if request.url.path.startswith("/personal/api/"):
+        return request.state.personal.network()
     return request.app.state.network
 
 
@@ -42,7 +44,7 @@ def person_detail(person_id: int, net: Network):
     return net.person_detail(person_id)
 
 
-@router.get("/graph", response_model=GraphOut,
+@router.get("/graph", response_model=GraphOut, response_model_exclude_unset=True,
             summary="The whole network, for drawing the graph (optionally with BFS levels)")
 def graph(
     net: Network,
