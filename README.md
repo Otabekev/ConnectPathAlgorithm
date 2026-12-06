@@ -1,31 +1,105 @@
 # ConnectPath
 
-## Personal networks
+## My Network and collaborative forks
 
-Open **Personal network** from the home page at `http://127.0.0.1:8000/`.
-Import custom people and relationship CSVs or a LinkedIn connections export,
-review the preview, then confirm. For LinkedIn imports, choose the contributing
-profile that owns the export. You can also add and edit profiles and add known
-relationships manually.
+ConnectPath is a standalone algorithms-course prototype for permission-based
+network sharing. LinkedIn provides a downloadable CSV to its users. ConnectPath
+processes that file on the local server and has no OAuth, scraping, account
+verification, or live LinkedIn integration.
 
-Use Connection Hubs to explore contributing accounts, or switch to Organic
-Network, Connection Degrees, or Professional Groups. The graph supports name,
-company and position search, category and degree filters, and profile inspection.
-Personal routes use BFS for the fewest hops and DFS with merge sort for ranked
-alternatives, with execution timings. The separate fictional demo supports
-weighted routes using Dijkstra and Yen's algorithm.
+1. Open **My Network** from the demo home page. Sign up with your name, email,
+   LinkedIn profile URL, and a password of at least 12 characters. Use your
+   email and password on subsequent visits. **Log Out** ends the browser session.
+2. Under **Import CSV**, select **LinkedIn connections**, choose the exporting
+   profile and the CSV, then preview and confirm. Select the sharing checkbox
+   only when importing your own export and you are authorized to share its
+   eligible contacts. Custom CSV and manually entered relationships are
+   available for private analysis.
+3. Select a known connection in the graph or its search results. ConnectPath
+   matches normalized LinkedIn profile URLs. For a registered URL, obtain the
+   confirmation code directly from that account holder (under **Account**) and
+   enter it in the profile card. **Request Network Fork** adds a pending entry
+   in **Fork Requests → Sent requests**.
+4. The recipient opens **Fork Requests → Incoming requests**, reviews the
+   requester and scope, confirms authorization, and chooses **Approve** or
+   **Decline**. Approval copies eligible contacts from the recipient's
+   shareable exports. The original network stays with the contributor.
+5. Open **Contributors** to see the contact count, synchronization status and
+   last synchronization time. **View Hub** opens the contributor in the graph.
+   An authorized update to the contributor's export automatically updates
+   approved networks. **Sync Network** also checks for an update on demand.
 
-Personal data is stored locally in the ignored `private_network/network.db`.
-Keep the server bound to loopback and use only data you are authorized to
-process. Custom IDs identify people within a dataset label. Use a new label
-when importing an unrelated ID namespace. Profiles without a reliable shared
-ID or URL remain separate, including repeated LinkedIn rows without URLs.
-Each known relationship counts as one hop in personal routes. The app stores
-provenance for each source label without saving the CSV.
-Clear personal data using the dashboard.
+The personal graph supports Connection Hubs, Organic Network, Connection
+Degrees and Professional Groups. Search by name, company or position, and
+filter by professional category or connection degree. BFS computes the
+fewest-hop introduction route and connection degrees. DFS finds alternatives
+within the selected hop limit, and merge sort ranks the routes. The route
+panel reports measured algorithm timings. Demo Network keeps the fictional
+weighted graph and its Dijkstra and Yen route options.
 
-See [DEMO_GUIDE.md](DEMO_GUIDE.md) for startup and synthetic examples, and
-[ALGORITHM_GUIDE.md](ALGORITHM_GUIDE.md) for the data flow and algorithms.
+### Account storage and sharing limits
+
+- SQLite stores accounts, hashed session tokens, confirmed account links and fork
+  permissions in `private_network/network.accounts/accounts.db`. Werkzeug hashes
+  passwords with scrypt. Session cookies expire after 14 days and are scoped to
+  personal mode. The personal site and APIs require local same-origin access.
+- Each account has an independent SQLite graph database in the same ignored
+  directory. The existing schema stores profiles, relationships and provenance.
+  Additional tables store eligible source contacts, the export version and the
+  version applied to each approved fork. Each fork merge runs in one transaction.
+- The older `private_network/network.db` is kept in place. Existing data has no
+  automatic account assignment. Import a source file again under the desired
+  account to use it there. Account creation does not migrate the legacy database.
+- A confirmation code establishes an association between ConnectPath profiles.
+  LinkedIn ownership and email addresses are self-reported. Shareable contacts
+  need a normalizable LinkedIn profile URL. Sharing copies names, companies,
+  positions and profile URLs. Imported email addresses, connection dates,
+  credentials and previously received forks are excluded.
+- Synchronization is additive. A new CSV can add contacts, and an absent row does
+  not revoke previously shared access. Revocation and removal of a contributor
+  are outside this prototype. The graph only uses recorded relationships, so a
+  contributor without a known path can appear as an unreachable hub.
+
+### Two-browser demo
+
+Use two profiles or separate browsers on the same local server. Register Alice
+with `https://www.linkedin.com/in/demo-alice` and Bob with
+`https://www.linkedin.com/in/demo-bob`, using distinct synthetic
+`@example.test` email addresses.
+
+Save the first block as Alice's CSV and the second as Bob's CSV.
+
+```csv
+First Name,Last Name,Company,Position,URL
+Bob,Example,Northwind,Engineer,https://www.linkedin.com/in/demo-bob
+Casey,Example,Acme,Analyst,https://www.linkedin.com/in/demo-casey
+```
+
+```csv
+First Name,Last Name,Company,Position,URL
+Casey,Example,Acme,Analyst,https://www.linkedin.com/in/demo-casey
+Dana,Example,Robotics Lab,Engineer,https://www.linkedin.com/in/demo-dana
+```
+
+1. Import the two files independently. Mark Bob's export shareable.
+2. In Alice's graph, search for Bob by name, confirm the link using Bob's
+   **Account** code, then send a fork request. Check **Sent requests** for pending.
+3. In Bob's session, approve from **Incoming requests** and confirm authorization.
+4. In Alice's session, check the approved request and select **View Hub** under
+   **Contributors**. Search by company for Robotics Lab, open Dana and choose
+   **Route to here**. The shortest route is Alice → Bob → Dana. DFS also finds
+   Alice → Casey → Bob → Dana. Review the timings under the route results.
+5. Add the line below to Bob's CSV and import it as shareable. Search Alice's
+   network for Energy Lab and check that Eli is second degree. **Contributors**
+   shows three shared contacts. Use **Sync Network** again and verify the
+   contact count stays at three.
+
+```csv
+Eli,Example,Energy Lab,Engineer,https://www.linkedin.com/in/demo-eli
+```
+
+See [DEMO_GUIDE.md](DEMO_GUIDE.md) for the original network demonstrations and
+[ALGORITHM_GUIDE.md](ALGORITHM_GUIDE.md) for the algorithms.
 
 **Find the best way to reach a professional through mutual contacts.**
 
@@ -58,21 +132,14 @@ illustrative.
 
 ---
 
-## Quick start (Windows)
+## Quick start (Windows CMD)
 
-Needs Python 3.10 or newer (tested on 3.12).
+From the repository root, with Python 3.10 or newer installed:
 
-```powershell
-git clone https://github.com/Otabekev/ConnectPathAlgorithm.git
-```
-```powershell
-cd ConnectPathAlgorithm; python -m venv .venv
-```
-```powershell
-.venv\Scripts\python -m pip install -r requirements.txt
-```
-```powershell
-.venv\Scripts\python -m uvicorn app.main:app
+```bat
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
 Open **http://127.0.0.1:8000**. On first start the server builds the database
@@ -129,8 +196,7 @@ the ring levels, is computed by the Python engine and fetched from the API.
 ```
 
 The graph is read from SQLite once at startup and kept in memory, so each request
-runs the algorithms directly on it. `engine/db.py` is the only file that knows
-the database is SQLite; switching to PostgreSQL would change only that file.
+runs the algorithms directly on it. Account-mode graphs are rebuilt from the signed-in user's SQLite database so each request uses current relationships and search indexes.
 
 ### The engine, file by file
 
@@ -157,9 +223,9 @@ its complexity.
 
 ## Correctness
 
-Run the full suite:
-```powershell
-.venv\Scripts\python -m unittest discover -s tests -t .
+Run the full suite in Windows CMD:
+```bat
+.venv\Scripts\python.exe -m unittest discover -s tests -t .
 ```
 
 | File | What it checks |
@@ -174,6 +240,7 @@ Run the full suite:
 | `test_no_libraries.py` | reads `engine/`, `app/` and `perf/` as syntax trees and fails on `heapq`, `deque`, `sorted()`, `.sort()`, `bisect` or `networkx` |
 | `test_network.py` | the 500-person network: reproducible, connected except Leo, and the demo answers identical to the 24-person core's |
 | `test_db_loading.py` | the graph read from SQLite equals the seed file |
+| `test_forking.py` | independent sessions, account linking, fork permissions, merging, synchronization and onward-sharing isolation |
 | `test_personal.py` | CSV validation and deduplication, contributor provenance, personal routes and search |
 
 [`docs/demo-verification.md`](docs/demo-verification.md) works the three demo

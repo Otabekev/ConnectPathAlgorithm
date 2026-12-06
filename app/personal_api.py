@@ -3,11 +3,12 @@ import hashlib
 import hmac
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field, StringConstraints
 
 from app.import_csv import MAX_FILE, profile_url
+from app.forks import authorize_import, publish
 from app.personal import add_evidence, merge_import, require_person, settings
 from engine.paths import edge_key
 
@@ -35,6 +36,7 @@ class ImportInput(BaseModel):
     edges_csv: str = Field(default="", max_length=MAX_FILE)
     owner_key: OptionalText = None
     owner_id: int | None = None
+    shareable: bool = False
 
 
 class Confirmation(ImportInput):
@@ -42,11 +44,11 @@ class Confirmation(ImportInput):
 
 
 def store(request):
-    return request.app.state.personal
+    return request.state.personal
 
 
 def signature(request, draft, revision):
-    body = f"{revision}\n{draft.model_dump_json(exclude={'token'})}"
+    body = f"{request.state.account['id']}:{revision}\n{draft.model_dump_json(exclude={'token'})}"
     return hmac.new(request.app.state.import_secret, body.encode(), hashlib.sha256).hexdigest()
 
 
@@ -64,7 +66,7 @@ def preview(request: Request, draft: ImportInput):
 
 
 @router.post("/import/confirm")
-def confirm(request: Request, draft: Confirmation):
+def confirm(request: Request, draft: Confirmation, background_tasks: BackgroundTasks):
     with store(request).connect(write=True) as conn:
         expected = signature(request, draft, settings(conn)["revision"])
         if not hmac.compare_digest(expected.encode(), draft.token.encode()):
@@ -72,7 +74,11 @@ def confirm(request: Request, draft: Confirmation):
         report = preview_report(conn, draft)
         if report["errors"]:
             raise HTTPException(422, report["errors"])
-        return report
+        if draft.shareable:
+            authorize_import(conn, draft, request.state.account)
+    if draft.shareable:
+        background_tasks.add_task(publish, request.app.state.accounts, request.state.account["id"])
+    return report
 
 
 @router.get("/manage")
@@ -87,7 +93,8 @@ def management(request: Request):
             key = (row["source"], row["target"], row["origin"])
             if key in owners:
                 row["contributor_ids"] = owners[key]
-        return {"owner_id": settings(conn)["owner_id"],
+        hubs = [row[0] for row in conn.execute("SELECT hub_id FROM fork_sync WHERE hub_id IS NOT NULL")]
+        return {"owner_id": settings(conn)["owner_id"], "fork_hubs": hubs,
                 "profiles": [dict(r) for r in conn.execute("SELECT * FROM profiles ORDER BY id")],
                 "relationships": [dict(r) for r in conn.execute("SELECT * FROM relationships ORDER BY source, target")],
                 "evidence": evidence}
@@ -153,6 +160,12 @@ def clear(request: Request, confirm: Literal["clear"]):
     with store(request).connect(write=True) as conn:
         conn.execute("DELETE FROM profiles")
     return {"ok": True}
+
+
+@router.get("/revision")
+def revision(request: Request):
+    with store(request).connect() as conn:
+        return {"revision": settings(conn)["revision"]}
 
 
 @router.get("/templates/{kind}")

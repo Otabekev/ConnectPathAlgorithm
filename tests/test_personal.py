@@ -74,6 +74,16 @@ class TestPersonalNetwork(unittest.TestCase):
         self.app = create_app(NetworkService(seed_graph()), personal_path=self.path)
         self.client = TestClient(self.app)
         self.addCleanup(self.client.close)
+        response = self.client.post("/personal/api/account/register", json={
+            "name": "Synthetic owner", "email": "owner@example.test",
+            "linkedin_url": "https://www.linkedin.com/in/synthetic-owner",
+            "password": "Classroom password", "password_confirmation": "Classroom password",
+        })
+        self.assertEqual(response.status_code, 201, response.text)
+        self.store = self.app.state.accounts.store(response.json()["id"])
+        with self.store.connect(write=True) as conn:
+            conn.execute("DELETE FROM profiles")
+            conn.execute("DELETE FROM sqlite_sequence WHERE name='profiles'")
 
     def api(self, method, path, code=200, **kwargs):
         result = self.client.request(method, "/personal/api/" + path, **kwargs)
@@ -149,7 +159,7 @@ class TestPersonalNetwork(unittest.TestCase):
     def test_merge_identifiers_conflicts_and_provenance(self):
         draft = self.custom()
         self.confirm(draft, self.preview(draft))
-        with self.app.state.personal.connect(write=True) as conn:
+        with self.store.connect(write=True) as conn:
             conn.execute("UPDATE relationships SET strength = 9, estimated = 0 WHERE source = 2 AND target = 3")
         same_dataset = self.preview(draft)
         self.assertEqual(len(same_dataset["duplicate_candidates"]), 4)
@@ -200,14 +210,14 @@ class TestPersonalNetwork(unittest.TestCase):
         draft = self.custom()
         report = self.preview(draft)
         # Force a failure after profile writes using an isolated database trigger.
-        with self.app.state.personal.connect() as conn:
+        with self.store.connect() as conn:
             conn.executescript(
                 "CREATE TRIGGER reject_edges BEFORE INSERT ON relationships "
                 "BEGIN SELECT RAISE(ABORT, 'synthetic test fault'); END;"
             )
         self.confirm(draft, report, 409)
         self.assertEqual(self.api("GET", "manage"),
-                         {"owner_id": None, "profiles": [], "relationships": [], "evidence": []})
+                         {"owner_id": None, "fork_hubs": [], "profiles": [], "relationships": [], "evidence": []})
 
     def test_manual_management_and_clear(self):
         a = self.api("POST", "profiles", 201, json={"name": "Same name", "profile_url": "https://example.com/a"})["id"]

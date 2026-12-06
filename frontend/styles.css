@@ -425,3 +425,17 @@ body.perf-page { height: auto; overflow: visible; }      /* the route finder loc
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+.account-shell { max-width: 30rem; margin: 3rem auto; padding: 1.5rem; }
+.account-form { display: grid; gap: 1rem; margin-top: 1rem; }
+.account-form label { display: grid; gap: .35rem; }
+.account-nav { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; padding: 1rem 1.5rem; }
+.account-nav button, .account-nav a { padding: .45rem .7rem; }
+.account-nav [aria-current="page"], .account-shell [aria-pressed="true"] { font-weight: 700; outline: 1px solid currentColor; }
+.account-panel { max-width: 52rem; margin: 1rem auto; padding: 1rem 1.5rem; }
+.fork-list { list-style: none; padding: 0; display: grid; gap: .8rem; }
+.fork-list li { border: 1px solid #52617a; border-radius: .5rem; padding: .9rem; }
+.fork-state { font-weight: 700; text-transform: capitalize; }
+.fork-state[data-status="pending"] { color: #fbbf24; }
+.fork-state[data-status="approved"] { color: #6ee7b7; }
+.fork-state[data-status="declined"] { color: #fca5a5; }
+.fork-link { display: grid; gap: .4rem; margin: .7rem 0; }

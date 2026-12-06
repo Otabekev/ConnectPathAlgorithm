@@ -59,7 +59,7 @@ function connectionOwners(evidence, byOrigin, eligible = null) {
   return endpoints.length === 1 ? endpoints : [];
 }
 
-function buildHubMap(data, evidence, legacyOwner = null) {
+function buildHubMap(data, evidence, legacyOwner = null, forkHubs = []) {
   const center = data.source_id;
   const people = new Map(data.nodes.map((node) => [node.id, node]));
   const neighbors = new Map(data.nodes.map((n) => [n.id, new Set()]));
@@ -68,14 +68,14 @@ function buildHubMap(data, evidence, legacyOwner = null) {
     neighbors.get(target).add(source);
   }
   const byOrigin = new Map();
-  const linkedin = evidence.filter((row) => row.origin.startsWith("linkedin:") &&
+  const linkedin = evidence.filter((row) => (row.origin.startsWith("linkedin:") || row.origin.startsWith("fork:")) &&
     neighbors.get(row.source)?.has(row.target));
   // Historical imports only reveal an owner when every edge shares one endpoint.
   for (const row of linkedin) {
     const previous = byOrigin.get(row.origin) ?? new Set([row.source, row.target]);
     byOrigin.set(row.origin, new Set([row.source, row.target].filter((id) => previous.has(id))));
   }
-  const contacts = new Map();
+  const contacts = new Map(forkHubs.map((id) => [id, new Set()]));
   const direct = neighbors.get(center) ?? new Set();
   const eligible = legacyOwner == null ? null : new Set([legacyOwner, ...(neighbors.get(legacyOwner) ?? [])]);
   for (const row of linkedin) {
@@ -549,8 +549,8 @@ function resetGraphFilters() {
   applyGraphFilters();
 }
 
-function renderGraphSummary(data) {
-  renderStats(data.stats);
+function renderGraphSummary(data, forks) {
+  renderStats(data.stats, forks);
   const counts = Array(categories.length).fill(0);
   const degrees = [0, 0, 0, 0];
   for (const n of data.nodes) {
@@ -572,7 +572,7 @@ async function loadGraph(sourceId, initial) {
   if (request !== graphRequest) return;
   graphData = data;
   hubMap = personalMode ? buildHubMap(data, details?.evidence ?? [],
-    $("#recover-legacy").checked ? details?.owner_id : null) : null;
+    $("#recover-legacy").checked ? details?.owner_id : null, details?.fork_hubs) : null;
   const groupColors = new Map(hubMap?.hubs.map(({ id, color }) => [id, color]));
   const hubs = new Set(hubMap?.hubs.map((hub) => hub.id));
   profilesById = new Map((details?.profiles || []).map((p) => [p.id, p]));
@@ -585,7 +585,7 @@ async function loadGraph(sourceId, initial) {
       datesById.get(contact).add(evidence.connected_on);
     }
   }
-  renderGraphSummary(data);
+  renderGraphSummary(data, details?.fork_hubs.length ?? 0);
   $("#graph-empty").hidden = data.nodes.length > 0;
   hideProfile();
   if (typeof cytoscape === "undefined") {

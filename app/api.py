@@ -21,7 +21,7 @@ router = APIRouter(prefix="/api")
 
 def get_network(request: Request) -> NetworkService:
     if request.url.path.startswith("/personal/api/"):
-        return request.app.state.personal.network()
+        return request.state.personal.network()
     return request.app.state.network
 
 

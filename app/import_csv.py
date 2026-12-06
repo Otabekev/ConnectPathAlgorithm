@@ -1,13 +1,32 @@
 """Parse CSV into validated records, keeping row numbers for the preview."""
 import csv
 import io
-from urllib.parse import urlsplit, urlunsplit
+import re
+from urllib.parse import unquote, urlsplit, urlunsplit
 
 from engine.merge_sort import merge_sort
 
 DEFAULT_STRENGTH = 5
 MAX_FILE = 2_000_000
 MAX_ROWS = 5000
+
+
+def linkedin_url(value):
+    url = urlsplit(value.strip())
+    host = url.hostname or ""
+    path = unquote(url.path).strip("/").casefold()
+    if (url.scheme not in ("http", "https") or url.username or url.password
+            or not re.fullmatch(r"(?:[a-z]{2,3}\.|www\.)?linkedin\.com", host)
+            or not re.fullmatch(r"in/[\w~-]+", path)):
+        raise ValueError("Enter a LinkedIn profile URL ending in /in/your-profile")
+    return "https://www.linkedin.com/" + path
+
+
+def optional_linkedin_url(value):
+    try:
+        return linkedin_url(value)
+    except ValueError:
+        return None
 
 
 def profile_url(value):
@@ -20,10 +39,7 @@ def profile_url(value):
     url = urlsplit(value)
     if url.scheme not in ("http", "https") or not url.hostname or url.username or url.password:
         raise ValueError("Profile URL must be an HTTP(S) URL without credentials")
-    host = url.hostname.lower()
-    if host in {"linkedin.com", "www.linkedin.com"} and url.path.startswith("/in/"):
-        return urlunsplit(("https", "www.linkedin.com", url.path.rstrip("/"), "", ""))
-    return urlunsplit((url.scheme, url.netloc.lower(), url.path.rstrip("/"), url.query, ""))
+    return optional_linkedin_url(value) or urlunsplit((url.scheme, url.netloc.lower(), url.path.rstrip("/"), url.query, ""))
 
 
 def csv_rows(raw, required, name, errors, recognizable=None):

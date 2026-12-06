@@ -43,3 +43,21 @@ CREATE TABLE IF NOT EXISTS settings (
     revision INTEGER NOT NULL DEFAULT 0
 );
 INSERT OR IGNORE INTO settings(singleton) VALUES (1);
+CREATE TABLE IF NOT EXISTS shareable_connections (
+    url TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    company TEXT,
+    position TEXT
+);
+CREATE TABLE IF NOT EXISTS share_version (
+    singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+    version INTEGER NOT NULL
+);
+INSERT OR IGNORE INTO share_version VALUES (1, 0);
+CREATE TABLE IF NOT EXISTS fork_sync (
+    request_id INTEGER PRIMARY KEY,
+    version INTEGER NOT NULL,
+    hub_id INTEGER REFERENCES profiles(id) ON DELETE SET NULL,
+    connection_count INTEGER NOT NULL,
+    synced_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

@@ -7,7 +7,7 @@
   <link rel="icon" href="data:,">
   <meta name="description" content="Find the best introduction route to a professional through mutual contacts.">
   <!-- ?v= forces browsers to fetch fresh files after an update; bump it when CSS/JS change. -->
-  <link rel="stylesheet" href="/static/styles.css?v=0.18.6">
+  <link rel="stylesheet" href="/static/styles.css?v=0.19">
 </head>
 <body>
   <header class="topbar">
@@ -25,7 +25,7 @@
     <div class="topbar-right">
       <ul class="stats" id="stats" aria-label="Network size"></ul>
       <a class="top-link" href="/performance">Performance results &rarr;</a>
-      <a class="top-link" id="network-mode" href="/personal">Personal network &rarr;</a>
+      <a class="top-link" id="network-mode" href="/personal">My Network &rarr;</a>
     </div>
   </header>
 
@@ -36,8 +36,21 @@
     <button type="button" class="demo-btn" data-case="3"><b>3</b>Search "AI Engineer", incl. no-path</button>
   </nav>
 
+  <nav id="account-nav" class="account-nav" aria-label="ConnectPath" hidden>
+    <button type="button" data-page="network" aria-current="page">My Network</button>
+    <button type="button" data-page="forks">Fork Requests</button>
+    <button type="button" data-page="contributors">Contributors</button>
+    <a href="/">Demo Network</a>
+    <button type="button" data-page="account">Account</button>
+    <button type="button" id="logout">Log Out</button>
+  </nav>
+  <section class="card account-panel" id="account-panel" hidden>
+    <h2 id="account-heading"></h2>
+    <div id="account-content"></div>
+    <p id="fork-status" role="status"></p>
+  </section>
   <section class="card personal-panel" id="personal-panel" hidden aria-label="Personal network management">
-    <h2>Personal network</h2>
+    <h2>My Network</h2><p id="network-account" class="hint"></p>
     <p class="hint">Import only data you are authorized to use. Files are processed locally.</p>
     <div id="personal-controls">
       <details>
@@ -49,6 +62,9 @@
           <label data-custom>Relationships CSV <input type="file" name="edges" accept=".csv,text/csv"></label>
           <label data-custom>Starting person CSV ID <input name="owner_key" maxlength="200"></label>
           <label data-linkedin hidden>Contributing account <select name="contributor"></select></label>
+          <label id="shareable-import" class="label-toggle" hidden>
+            <input type="checkbox" name="shareable"> I am authorized to share eligible contacts from my own export with approved forks
+          </label>
           <button type="submit" class="primary">Preview import</button>
         </form>
         <p class="hint" id="import-hint">Reuse a dataset label for repeat exports with the same person IDs. Pick a new label for unrelated IDs.</p>
@@ -205,8 +221,9 @@
        the demo works without internet. The CDN is only a backup if the local file is missing. -->
   <script src="/static/vendor/cytoscape.min.js?v=3.30.4"></script>
   <script>if (location.pathname === "/" && !window.cytoscape) document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/cytoscape/3.30.4/cytoscape.min.js"><\/script>')</script>
-  <script src="/static/graph.js?v=0.18.6"></script>
-  <script src="/static/app.js?v=0.18.6"></script>
-  <script src="/static/personal.js?v=0.18.0"></script>
+  <script src="/static/graph.js?v=0.19"></script>
+  <script src="/static/app.js?v=0.19"></script>
+  <script src="/static/personal.js?v=0.19"></script>
+  <script src="/static/forks.js?v=0.19"></script>
 </body>
 </html>

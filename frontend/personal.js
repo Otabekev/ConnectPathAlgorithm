@@ -24,6 +24,7 @@ async function runPersonalDashboard() {
   function formatChanged() {
     const linkedin = importFields.kind.value === "linkedin";
     importForm.querySelector("[data-linkedin]").hidden = !linkedin;
+    $("#shareable-import").hidden = !linkedin;
     panel.querySelectorAll("[data-custom]").forEach((element) => { element.hidden = linkedin; });
     $("#import-hint").textContent = linkedin
       ? "Select the account that exported this CSV. Add their profile first if needed. A profile URL helps match repeat imports."
@@ -135,6 +136,7 @@ async function runPersonalDashboard() {
       const kind = importFields.kind.value;
       const input = {
         kind, dataset: importFields.dataset.value,
+        shareable: kind === "linkedin" && importFields.shareable.checked,
         people_csv: await readCsv(importFields.people),
         edges_csv: kind === "custom" ? await readCsv(importFields.edges) : "",
         owner_key: kind === "custom" ? importFields.owner_key.value : null,

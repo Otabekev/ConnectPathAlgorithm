@@ -174,13 +174,14 @@ function markEndpoints() {
   scheduleLabels();
 }
 
-function renderStats(stats) {
+function renderStats(stats, forks = 0) {
   $("#stats").innerHTML = `
     <li><b>${stats.people}</b> people</li>
     <li><b>${stats.connections}</b> connections</li>
     <li><b>${stats.companies}</b> companies</li>
     ${personalMode ? `<li><b>${stats.direct}</b> direct</li>
-      <li><b>${stats.indirect}</b> reachable indirectly</li>
+      <li><b>${stats.direct + stats.indirect}</b> reachable</li>
+      <li><b>${forks}</b> approved contributors</li>
       <li><b>${stats.components}</b> components</li>` : ""}`;
 }
 
@@ -219,6 +220,7 @@ async function showProfile(id) {
         ${personalMode && p.degree ? '<button type="button" class="secondary" data-act="expand" aria-pressed="false">Expand neighborhood</button>' : ""}
       </div>`;
     card.hidden = false;
+    if (personalMode) showMembership(id, card).catch((error) => toast(error.message));
     card.querySelector(".close").onclick = hideProfile;
     card.querySelector('[data-act="target"]').onclick = () => { hideProfile(); setTarget(p); switchTab("route"); runRoutes(); };
     card.querySelector('[data-act="source"]').onclick = () => { hideProfile(); setSource(p); };

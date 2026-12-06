@@ -151,8 +151,13 @@ def add_evidence(conn, a, b, origin, date=None, contributor=None):
 
 def merge_import(conn, kind, dataset, people_csv, edges_csv, owner_key, owner_id):
     """Stage a merge on this transaction. The caller decides whether to commit."""
-    people, edges, missing, errors = parse_import(kind, people_csv, edges_csv)
-    origin = f"{kind}:{dataset}"
+    parsed = parse_import(kind, people_csv, edges_csv)
+    return merge_records(conn, kind, dataset, parsed, owner_key, owner_id)
+
+
+def merge_records(conn, kind, dataset, parsed, owner_key, owner_id, *, origin=None):
+    people, edges, missing, errors = parsed
+    origin = origin or f"{kind}:{dataset}"
     linkedin = kind == "linkedin"
     if linkedin and owner_id is not None:
         require_person(conn, owner_id)

@@ -14,6 +14,7 @@ a search result's cost equals the strongest route to that person; each
 profile's degree matches the edges in /api/graph.
 """
 import http.client
+import http.cookiejar
 import json
 import os
 import re
@@ -62,15 +63,17 @@ class TestEndToEnd(unittest.TestCase):
         deadline = time.time() + 30
         while True:
             if cls.proc.poll() is not None:
+                log = cls.server_log()
                 cls._stop()
-                raise RuntimeError("server exited during startup:\n" + cls.server_log())
+                raise RuntimeError("server exited during startup:\n" + log)
             try:
                 urllib.request.urlopen(cls.base + "/health", timeout=1).close()
                 break
             except OSError:
                 if time.time() > deadline:
+                    log = cls.server_log()
                     cls._stop()
-                    raise RuntimeError("server did not start in 30 s:\n" + cls.server_log())
+                    raise RuntimeError("server did not start in 30 s:\n" + log)
                 time.sleep(0.2)
 
     @classmethod
@@ -143,32 +146,42 @@ class TestEndToEnd(unittest.TestCase):
             self.assertGreater(len(body), 1000, asset)
 
     def test_personal_import_and_analysis_over_http(self):
+        opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+
+        def get(path):
+            with opener.open(self.base + path, timeout=10) as response:
+                return response.read()
+
         def post(path, data):
             request = urllib.request.Request(
                 self.base + "/personal/api/" + path, data=json.dumps(data).encode(),
                 headers={"Content-Type": "application/json", "Origin": self.base},
             )
-            with urllib.request.urlopen(request, timeout=10) as response:
+            with opener.open(request, timeout=10) as response:
                 return json.load(response)
 
-        status, _, page = self.get("/personal")
-        self.assertEqual(status, 200)
-        self.assertIn("Preview import", page)
+        post("account/register", {
+            "name": "Synthetic owner", "email": "owner@example.test",
+            "linkedin_url": "https://www.linkedin.com/in/synthetic-owner",
+            "password": "Classroom password", "password_confirmation": "Classroom password",
+        })
+        self.assertIn(b"Preview import", get("/personal"))
         draft = {
             "kind": "custom", "dataset": "classroom-http", "owner_key": "1",
-            "people_csv": (ROOT / "samples" / "people.csv").read_text(encoding="utf-8"),
+            "people_csv": (ROOT / "samples" / "people.csv").read_text(encoding="utf-8").replace(
+                "https://example.test/profiles/seoyun", "https://www.linkedin.com/in/synthetic-owner"),
             "edges_csv": (ROOT / "samples" / "connections.csv").read_text(encoding="utf-8"),
         }
         preview = post("import/preview", draft)
         self.assertEqual(preview["valid_profiles"], 5)
         self.assertEqual(preview["valid_relationships"], 4)
         self.assertEqual(preview["errors"], [])
-        self.assertEqual(self.get_json("/personal/api/graph")["stats"]["people"], 0)
+        self.assertEqual(json.loads(get("/personal/api/graph"))["stats"]["people"], 1)
         post("import/confirm", draft | {"token": preview["token"]})
-        graph = self.get_json("/personal/api/graph")
+        graph = json.loads(get("/personal/api/graph"))
         self.assertEqual(graph["stats"]["components"], 2)
         self.assertEqual(graph["stats"]["indirect"], 1)
-        personal_routes = self.get_json("/personal/api/routes?source=1&target=2")
+        personal_routes = json.loads(get("/personal/api/routes?source=1&target=2"))
         self.assertIsNone(personal_routes["strongest"])
         self.assertEqual(personal_routes["shortest"]["hops"], 1)
         self.assertEqual(self.get_json("/api/graph")["stats"]["people"], 500)
